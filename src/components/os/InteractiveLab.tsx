@@ -139,7 +139,7 @@ export function InteractiveLab({ lang, activeTool, reduced, onSelectTool, onOpen
             items={viewTabItems}
             value={viewTab}
             onChange={setViewTab}
-            ariaLabel="Showcase view mode"
+            ariaLabel="Tool view mode"
             layoutId="stage-view-pill"
           />
         </div>

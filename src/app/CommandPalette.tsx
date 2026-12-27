@@ -161,11 +161,11 @@ export function CommandPalette({
       list.push({
         id: 'nav-home',
         group: 'Navigation',
-        title: lang === 'id' ? 'Kembali ke Beranda' : 'Return to Editorial Index',
+        title: lang === 'id' ? 'Kembali ke Beranda' : 'Return to Home',
         subtitle:
           lang === 'id'
             ? 'Halaman utama, simulasi interaktif & catatan'
-            : 'Paper & Ink front page, showcase & notes',
+            : 'Home page, interactive workbook, and notes',
         keywords: 'home index editorial notes front beranda',
         shortcut: '←',
         run: () => {
@@ -177,7 +177,7 @@ export function CommandPalette({
         list.push({
           id: 'nav-projects-win',
           group: 'Navigation',
-          title: lang === 'id' ? 'Daftar Proyek' : 'Projects Directory Window',
+          title: lang === 'id' ? 'Daftar Proyek' : 'Projects directory',
           subtitle:
             lang === 'id'
               ? 'Baca README, versi & perintah pasang'

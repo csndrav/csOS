@@ -200,7 +200,7 @@ const profit = sold * (price - 20) - 3000 - penalty;`,
     featuredInStage: true,
     stageChapter: 'Ch. 02',
     stageHook: 'Adjust length and character classes. Entropy and pattern checks update immediately.',
-    stageMarginalia: 'Checks run strictly inside this browser tab with zero external API calls.',
+    stageMarginalia: 'Checks run in this browser tab, with no external API calls.',
     codeLanguage: 'python',
     codeSnippet: `# Exact pool entropy & adjacent-duplicate rejection
 pool_size = sum(len(alphabet) for alphabet in active_sets)
@@ -214,7 +214,7 @@ is_strong = entropy_bits >= 88 and length >= 16 and not has_repeat`,
     id: 'ideavault',
     indexNum: '03',
     title: 'IdeaVault',
-    tagline: 'Local-first thought capture that turns raw fragments into Markdown and mind maps.',
+    tagline: 'Offline thought capture that turns raw fragments into Markdown and mind maps.',
     summary:
       'Captures quick typed notes or browser dictation into localStorage immediately, then uses an off-thread Python engine to organize tagged fragments into clean Markdown documents and branchable mind maps.',
     architecture: 'Vault-first write persistence + Pyodide Web Worker for Markdown parsing and graph generation.',
@@ -227,17 +227,17 @@ is_strong = entropy_bits >= 88 and length >= 16 and not has_repeat`,
     presets: [
       {
         id: 'research',
-        label: 'Research Notes',
+        label: 'Research notes',
         params: { preset: 'research' },
       },
       {
         id: 'study',
-        label: 'Study Outline',
+        label: 'Study outline',
         params: { preset: 'study' },
       },
       {
         id: 'decision',
-        label: 'Decision Log',
+        label: 'Decision log',
         params: { preset: 'decision' },
       },
     ],
@@ -246,7 +246,7 @@ is_strong = entropy_bits >= 88 and length >= 16 and not has_repeat`,
     featuredInStage: true,
     stageChapter: 'Ch. 03',
     stageHook: 'Pick a topic preset or capture a line to see how rough fragments connect.',
-    stageMarginalia: 'Built for low-friction drafts before promoting them into structured Markdown.',
+    stageMarginalia: 'Built for quick drafts before turning them into tidy Markdown.',
     codeLanguage: 'ts',
     codeSnippet: `// Write vault first, then clear inbox so partial failures never lose data
 export function persistConversion(store: Storage, nextVault: Note[], nextInbox: Idea[]) {
@@ -254,15 +254,15 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
   writeKey(store, INBOX_KEY, nextInbox);
 }`,
     notesInsight:
-      'Most note apps fail during capture because they force hierarchy too early. Separating a zero-latency inbox from an explicit Markdown conversion step keeps capture fast while guaranteeing zero data loss on write.',
+      'Most note apps slow down capture because they force hierarchy too early. Separating an instant inbox from an explicit Markdown conversion step keeps capture fast so a failed write does not drop an idea.',
   },
   {
     id: 'calculator',
     indexNum: '04',
     title: 'Calculator',
-    tagline: 'Scientific expression evaluator with its own Python parser and zero eval().',
+    tagline: 'Scientific expression evaluator with its own Python parser and no eval().',
     summary:
-      'Tokenizes and evaluates implicit multiplication, trigonometric angle modes (Deg/Rad), and scientific functions step-by-step in Python without ever calling eval().',
+      'Tokenizes and evaluates implicit multiplication, trigonometric angle modes (Deg/Rad), and scientific functions in Python without calling eval().',
     architecture: 'Custom recursive-descent parser in Pyodide Worker with stale-request cancellation.',
     runtime: 'Python / Pyodide Worker',
     tags: ['Math', 'Systems'],
@@ -290,7 +290,7 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
     id: 'chop',
     indexNum: '05',
     title: 'Chop',
-    tagline: 'Adaptive WebP compression, batch resize, and editorial marks inside the browser.',
+    tagline: 'Adaptive WebP compression, batch resize, and watermarks in the browser.',
     summary:
       'Compresses JPG, PNG, BMP, and WebP batches using verified Visual (SSIM/PSNR) or pixel-exact Lossless search, manual quality, EXIF handling, collision checks, and STORE ZIP export.',
     architecture: 'Isolated Pillow + lazy NumPy Pyodide Worker with MemFS cleanup and Transferable ArrayBuffer outputs.',
@@ -340,7 +340,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
     tags: ['Models', 'Math'],
     sections: [
       {
-        heading: 'The Core Trade-off',
+        heading: 'The core trade-off',
         paragraphs: [
           'When selling fixed-capacity seats with a non-zero no-show rate, stopping sales at physical capacity leaves expected seats empty. Selling slightly above capacity recovers lost revenue, but every passenger who shows up past the seat limit triggers a bump penalty.',
           'In Vertex, demand responds linearly to ticket price while show-ups follow a binomial distribution. Even small shifts in the show-up probability (for example, 88% baseline moving to a 93% holiday stress regime) rapidly push tail overflow risk past acceptable bounds.',
@@ -348,7 +348,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
         formula: 'E[Profit] = Q_sold · (p - c) - F - (150 · E[O] + 25 · E[O]^2)',
       },
       {
-        heading: 'Risk-Constrained Frontier',
+        heading: 'Risk-constrained frontier',
         paragraphs: [
           'Instead of maximizing unconstrained expected profit, Vertex enforces a hard 5% overflow probability limit. Decisions that look profitable on average but violate the 5% bump cap are marked infeasible on the price curve.',
           'You can inspect the full Monte Carlo cross-check and two-stage solver directly in the Lab workspace using the preset below.',
@@ -367,7 +367,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
     tags: ['Security', 'Math'],
     sections: [
       {
-        heading: 'Linear vs. Logarithmic Growth',
+        heading: 'Linear vs. logarithmic growth',
         paragraphs: [
           'Password search space scales as N^L, where N is the active character pool and L is password length. Taking log2 gives L · log2(N) bits of entropy.',
           'Doubling the symbol pool adds only 1 bit per character, whereas adding 4 extra characters to a mixed alphabet adds over 25 bits immediately.',
@@ -375,7 +375,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
         formula: 'H = L · log2(|Alphabet|)',
       },
       {
-        heading: 'Offline Verification',
+        heading: 'Offline verification',
         paragraphs: [
           'LocalKey runs its Python generator and validator inside a dedicated Web Worker using Pyodide. No generated credential ever leaves browser memory or touches a network socket.',
         ],
@@ -393,10 +393,10 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
     tags: ['Systems'],
     sections: [
       {
-        heading: 'Zero-Latency Inbox',
+        heading: 'Instant inbox',
         paragraphs: [
           'Most thinking tools slow down capture by asking for folders, tags, and templates upfront. IdeaVault keeps an instant localStorage inbox so ideas are saved immediately, without waiting for Python to initialize.',
-          'When you convert drafts into structured Markdown notes, the vault is written before the inbox is cleared, ensuring a partial failure can never drop an idea.',
+          'When you convert drafts into structured Markdown notes, the vault is written before the inbox is cleared, so a partial failure cannot drop an idea.',
         ],
       },
     ],
@@ -412,7 +412,7 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
     tags: ['Math', 'Systems'],
     sections: [
       {
-        heading: 'Why Skip eval()',
+        heading: 'Why skip eval()',
         paragraphs: [
           'Mathematical notation like 2sin(30) or 3pi/2 is natural for humans but invalid in raw Python syntax. Writing an explicit tokenizer and recursive-descent parser supports implicit multiplication safely while returning structured error codes.',
         ],

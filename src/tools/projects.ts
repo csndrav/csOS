@@ -190,7 +190,7 @@ export const projects: readonly Project[] = [
     outcomeTitle: 'Preview, pick photos, save, and track public TikTok posts.',
     summary:
       'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries, compares and ranks watermark-free MP4 candidates (Source Fidelity, manual selection, and side-by-side A/B visual frame & motion preview with offset, zoom, and resumable Range/ETag transfers), detects duplicates with SHA-256 and album fingerprints, and saves MP4, photos, or MP3 with local history metadata.',
-    highlights: ['A/B Visual & Motion Compare', 'Source Fidelity & SHA-256'],
+    highlights: ['A/B visual and motion compare', 'Source fidelity and SHA-256'],
     architectureNote:
       'Link validation, response parsing, selection rules, candidate planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure MP4 container/timeline/AV inspection, photo verification, in-browser A/B canvas frame and synchronized video motion preview, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
     previewImage: null,

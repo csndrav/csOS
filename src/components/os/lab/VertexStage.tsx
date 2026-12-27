@@ -95,17 +95,20 @@ export function VertexStage({ presetId, lang = 'en' }: { presetId?: string; lang
           onChange={setQuota}
         />{' '}
         {v.seatsAt}{' '}
-        <InlineScrubNumber
-          value={price}
-          min={VERTEX_MIN_PRICE}
-          max={VERTEX_MAX_PRICE}
-          step={1}
-          clickStep={10}
-          format={(val) => `$${val}`}
-          label={v.ticketPrice}
-          onChange={setPrice}
-        />
-        . {v.expectedProfitIs} <strong className="explorable-stat">{profitText}</strong> {v.withA}{' '}
+        <span style={{ whiteSpace: 'nowrap' }}>
+          <InlineScrubNumber
+            value={price}
+            min={VERTEX_MIN_PRICE}
+            max={VERTEX_MAX_PRICE}
+            step={1}
+            clickStep={10}
+            format={(val) => `$${val}`}
+            label={v.ticketPrice}
+            onChange={setPrice}
+          />
+          .
+        </span>{' '}
+        {v.expectedProfitIs} <strong className="explorable-stat">{profitText}</strong> {v.withA}{' '}
         <strong className="explorable-stat" data-warn={!current.feasible}>
           {riskPct}
         </strong>

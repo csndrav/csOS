@@ -154,17 +154,19 @@ export function HeroDossier({
   return (
     <div className="hero-grid">
       <div className="suite-hero-copy">
-        <p className="hero-byline">
-          <span className="hero-byline-text">
-            <span className="byline-greeting">
-              {copy.hero.greetingPrefix} <strong className="byline-name">{copy.hero.name}</strong>
+        {(copy.hero.greetingPrefix || copy.hero.role) && (
+          <p className="hero-byline">
+            <span className="hero-byline-text">
+              <span className="byline-greeting">
+                {copy.hero.greetingPrefix} <strong className="byline-name">{copy.hero.name}</strong>
+              </span>
+              <span className="byline-dot" aria-hidden>
+                ·
+              </span>
+              <span className="byline-role-plain">{copy.hero.role}</span>
             </span>
-            <span className="byline-dot" aria-hidden>
-              ·
-            </span>
-            <span className="byline-role-plain">{copy.hero.role}</span>
-          </span>
-        </p>
+          </p>
+        )}
 
         <h1 id="suite-title" className="suite-h1">
           {copy.hero.headline}

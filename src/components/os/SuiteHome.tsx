@@ -106,7 +106,7 @@ export function SuiteHome({
         ref={showcaseRef}
         id="showcase"
         className="suite-chapter suite-showcase-band"
-        aria-label="Interactive stage showcase"
+        aria-label="Interactive workbook"
       >
         <div className="suite-wrap">
           <InteractiveLab

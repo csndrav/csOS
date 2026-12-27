@@ -193,10 +193,15 @@ body,
 body {
   min-height: 100dvh;
   font-family: var(--font-ui);
+  line-height: 1.5;
+  font-optical-sizing: auto;
+  font-size-adjust: from-font;
   color: var(--ink);
   background: var(--bg-top);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
   transition:
     opacity 240ms cubic-bezier(0.2, 0, 0, 1),
@@ -444,7 +449,8 @@ label[for] {
   background: transparent;
   color: var(--paper-ink-2);
   font: 600 11px/1 var(--font-mono);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -616,7 +622,7 @@ label[for] {
   color: var(--signal);
   font-family: var(--font-mono);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .mock-lk-bar {
   display: flex;
@@ -656,7 +662,7 @@ label[for] {
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   background: var(--ink);
   color: var(--surface);
 }
@@ -778,7 +784,8 @@ label[for] {
 .mock-calc-res {
   font-family: var(--font-heading);
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--ink);
 }
@@ -794,7 +801,7 @@ label[for] {
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .mock-calc-keys .is-aux {
   background: var(--surface-raised);
@@ -823,7 +830,7 @@ label[for] {
   background: var(--recessed);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 .mock-chop-save {
@@ -833,7 +840,8 @@ label[for] {
   color: var(--rose-clay);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .mock-chop-rows {
   display: flex;
