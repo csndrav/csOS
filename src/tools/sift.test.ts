@@ -2,11 +2,15 @@ import { expect, test } from 'vitest';
 import {
   albumFingerprintPayload,
   avSyncLabel,
+  buildVisualReport,
+  buildVisualSummary,
   candidateIdFromHash,
+  clampVisualOffset,
   compareFidelityInspections,
   COMPARISON_TTL_MS,
   computeAlbumFingerprint,
   computeAvSync,
+  computeVisualCrop,
   DEFAULTS,
   detectImageExt,
   explainFidelityChoice,
@@ -18,6 +22,7 @@ import {
   formatShortHash,
   formatTransferSummary,
   GALLERY_TTL_MS,
+  hasCandidateVariant,
   HISTORY_KEY,
   imageMimeType,
   inspectMp4,
@@ -43,6 +48,16 @@ import {
   tikwmUrl,
   validContentRange,
   variantLabel,
+  VISUAL_DURATION_OPTIONS,
+  VISUAL_OFFSET_MAX_MS,
+  VISUAL_OFFSET_MIN_MS,
+  VISUAL_TOKEN_TTL_MS,
+  VISUAL_ZOOM_OPTIONS,
+  visualAlignmentLabel,
+  visualAlignmentStatus,
+  visualCandidateLabel,
+  visualHdStatusLabel,
+  visualTimeBounds,
   type SiftComparisonSession,
   type SiftHistoryEntry,
   type SiftPlan,
@@ -78,11 +93,16 @@ const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => 
   ...over,
 });
 
-test('SIFT_VERSION matches Basalt 1.5.0 and exposes scoped history key and TTLs', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.5.0');
+test('SIFT_VERSION matches Basalt 1.6.0 and exposes scoped history key and TTLs', () => {
+  expect(SIFT_VERSION).toBe('Basalt 1.6.0');
   expect(HISTORY_KEY).toBe('tools.sift.history');
   expect(GALLERY_TTL_MS).toBe(600_000);
   expect(COMPARISON_TTL_MS).toBe(1_800_000);
+  expect(VISUAL_TOKEN_TTL_MS).toBe(120_000);
+  expect(VISUAL_OFFSET_MIN_MS).toBe(-2000);
+  expect(VISUAL_OFFSET_MAX_MS).toBe(2000);
+  expect(VISUAL_ZOOM_OPTIONS).toEqual(['fit', 1, 2, 4]);
+  expect(VISUAL_DURATION_OPTIONS).toEqual([3000, 4000, 5000]);
   expect(DEFAULTS.duplicate).toBe('auto');
   expect(DEFAULTS.resume).toBe(true);
 });
@@ -282,6 +302,7 @@ test('every error code has a message in English and Indonesian', () => {
     'E_QUALITY',
     'E_INTEGRITY',
     'E_COMPARISON_STALE',
+    'E_VISUAL_LIMIT',
     'E_BUSY',
     'E_PROVIDER',
     'E_NETWORK',
@@ -562,4 +583,143 @@ test('parseHistory preserves Basalt 1.5.0 fields while staying compatible with o
   expect(parsed[0].transfer?.bytes_resumed).toBe(500);
   expect(parsed[0].warnings).toEqual(['TIMELINE_GAP', 'AV_OFFSET_DETECTED']);
   expect(parsed[1].selection_mode).toBeUndefined();
+});
+
+test('buildVisualReport handles TikTokio HD scope, same/different bytes, and fallback pairs', () => {
+  const hdIns = inspectMp4(makeSyntheticMp4({ width: 1080, height: 1920, fps: 30, frames: 90, codec: 'avc1', sampleBytes: 24000 }), 'aaaa');
+  const sdIns = inspectMp4(makeSyntheticMp4({ width: 720, height: 1280, fps: 30, frames: 90, codec: 'avc1', sampleBytes: 12000 }), 'bbbb');
+
+  const tikwmOnly: Pick<SiftComparisonSession, 'candidates' | 'recommended_id'> = {
+    recommended_id: 'c-aaaa',
+    candidates: [
+      {
+        candidate_id: 'c-aaaa',
+        variant: 'mp4_hd',
+        aliases: [{ provider: 'tikwm', variant: 'mp4_hd' }],
+        selectable: true,
+        recommended: true,
+        bytes: 2000,
+        sha256: 'aaaa',
+        inspection: hdIns,
+        warnings: [],
+      },
+      {
+        candidate_id: 'c-bbbb',
+        variant: 'mp4_nowm',
+        aliases: [{ provider: 'tikwm', variant: 'mp4_nowm' }],
+        selectable: true,
+        recommended: false,
+        bytes: 1000,
+        sha256: 'bbbb',
+        inspection: sdIns,
+        warnings: [],
+      },
+    ],
+  };
+
+  const outOfScope = buildVisualReport(tikwmOnly, { provider: 'tikwm' });
+  expect(outOfScope.available).toBe(true);
+  expect(outOfScope.left_id).toBe('c-aaaa');
+  expect(outOfScope.right_id).toBe('c-bbbb');
+  expect(outOfScope.tiktokio_hd.status).toBe('out_of_scope');
+  expect(outOfScope.tiktokio_hd.source_relation).toBe('unknown');
+
+  expect(buildVisualReport(tikwmOnly, { wm: true }).tiktokio_hd.status).toBe('filtered');
+
+  const withDifferentHd = {
+    ...tikwmOnly,
+    candidates: [
+      tikwmOnly.candidates[0],
+      { ...tikwmOnly.candidates[1], aliases: [{ provider: 'tiktokio' as const, variant: 'mp4_hd' as const }] },
+    ],
+  };
+  const diffReport = buildVisualReport(withDifferentHd, { provider: 'auto', tiktokioEnabled: true });
+  expect(diffReport.tiktokio_hd.status).toBe('available');
+  expect(diffReport.tiktokio_hd.source_relation).toBe('different_bytes');
+  expect(diffReport.right_id).toBe('c-bbbb');
+
+  const withSameHd = {
+    ...tikwmOnly,
+    candidates: [
+      {
+        ...tikwmOnly.candidates[0],
+        aliases: [
+          { provider: 'tikwm' as const, variant: 'mp4_hd' as const },
+          { provider: 'tiktokio' as const, variant: 'mp4_hd' as const },
+        ],
+      },
+      tikwmOnly.candidates[1],
+    ],
+  };
+  const sameReport = buildVisualReport(withSameHd, { provider: 'auto', tiktokioEnabled: true });
+  expect(sameReport.tiktokio_hd.source_relation).toBe('same_bytes');
+  expect(hasCandidateVariant(withSameHd.candidates[0], 'tiktokio', 'mp4_hd')).toBe(true);
+
+  const summary = buildVisualSummary({ ...withSameHd, visual: sameReport }, withSameHd.candidates[0]);
+  expect(summary).toEqual({
+    version: 1,
+    recommended_candidate_id: 'c-aaaa',
+    selected_candidate_id: 'c-aaaa',
+    selected_has_tiktokio_hd_alias: true,
+    tiktokio_hd_status: 'available',
+    source_relation: 'same_bytes',
+    site_reference_status: 'not_checked',
+  });
+  expect(visualCandidateLabel(withSameHd.candidates[0], 'c-aaaa', 'en')).toContain('TikTokio HD candidate');
+  expect(visualHdStatusLabel('out_of_scope', 'unknown', 'id')).toContain('di luar cakupan browser');
+});
+
+test('visual offset, time bounds, crop, and alignment helpers follow Basalt 1.6.0 rules', () => {
+  expect(clampVisualOffset(14)).toBe(10);
+  expect(clampVisualOffset(-2500)).toBe(-2000);
+  expect(clampVisualOffset(2500)).toBe(2000);
+  expect(clampVisualOffset(Number.NaN)).toBe(0);
+
+  expect(visualTimeBounds(6000, 5000, 0)).toEqual({ minMs: 0, maxMs: 5000 });
+  expect(visualTimeBounds(6000, 5000, -500)).toEqual({ minMs: 500, maxMs: 5500 });
+  expect(visualTimeBounds(6000, 5000, 1000)).toEqual({ minMs: 0, maxMs: 4000 });
+
+  expect(computeVisualCrop(1920, 1080, 'area', 'fit', 0.5, 0.5)).toEqual([0, 0, 1920, 1080]);
+  expect(computeVisualCrop(1920, 1080, 'pixels', 2, 0.5, 0.5)).toEqual([880, 480, 160, 120]);
+  expect(computeVisualCrop(1920, 1080, 'pixels', 4, 0, 0)).toEqual([0, 0, 80, 60]);
+  expect(computeVisualCrop(1920, 1080, 'pixels', 4, 1, 1)).toEqual([1840, 1020, 80, 60]);
+  expect(computeVisualCrop(640, 360, 'area', 2, 0.5, 0.5, 640)).toEqual([240, 135, 160, 90]);
+
+  expect(visualAlignmentStatus(10, 33.3, 33.3, true)).toBe('aligned');
+  expect(visualAlignmentStatus(40, 33.3, 33.3, true)).toBe('approximate');
+  expect(visualAlignmentStatus(5, 33.3, 33.3, false)).toBe('unknown');
+  expect(visualAlignmentLabel('aligned', 'id')).toBe('Selaras');
+  expect(visualAlignmentLabel('approximate', 'en')).toBe('Approximate');
+});
+
+test('parseHistory preserves Basalt 1.6.0 visual_comparison receipts and tiktokio aliases', () => {
+  const entry = sampleEntry({
+    id: 30,
+    quality: 'source',
+    integrity_status: 'source_verified',
+    selection_mode: 'manual',
+    aliases: [
+      { provider: 'tikwm', variant: 'mp4_hd' },
+      { provider: 'tiktokio', variant: 'mp4_hd' },
+    ],
+    warnings: ['MULTIPLE_TIKTOKIO_HD', 'VISUAL_ALIGNMENT_LIMITED'],
+    visual_comparison: {
+      version: 1,
+      recommended_candidate_id: 'c-1111',
+      selected_candidate_id: 'c-2222',
+      selected_has_tiktokio_hd_alias: true,
+      tiktokio_hd_status: 'available',
+      source_relation: 'different_bytes',
+      site_reference_status: 'not_checked',
+    },
+  });
+  const parsed = parseHistory(JSON.stringify([entry, sampleEntry({ id: 31 })]));
+  expect(parsed).toHaveLength(2);
+  expect(parsed[0].aliases).toEqual([
+    { provider: 'tikwm', variant: 'mp4_hd' },
+    { provider: 'tiktokio', variant: 'mp4_hd' },
+  ]);
+  expect(parsed[0].warnings).toEqual(['MULTIPLE_TIKTOKIO_HD', 'VISUAL_ALIGNMENT_LIMITED']);
+  expect(parsed[0].visual_comparison).toEqual(entry.visual_comparison);
+  expect(parsed[1].visual_comparison).toBeUndefined();
 });

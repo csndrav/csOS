@@ -1,12 +1,12 @@
-"""Sift (Basalt 1.5.0) core for the browser.
+"""Sift (Basalt 1.6.0) core for the browser.
 
-Salinan ringan dari cassieorcasey/sift (paket `tkdl`): validasi URL TikTok (video,
+Salinan ringan dari csndrav/sift (paket `tkdl`): validasi URL TikTok (video,
 foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian
-dan kandidat Source Fidelity / manual comparison tanpa watermark, seleksi foto parsial,
-penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch TikWM +
-unduh CDN + resume Range/ETag) dikerjakan JavaScript karena Pyodide tidak punya soket;
-yang di sini hanya aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban
-berupa string JSON.
+dan kandidat Source Fidelity / manual & visual comparison tanpa watermark, seleksi foto
+parsial, penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch
+TikWM + unduh CDN + resume Range/ETag) dan pratinjau visual A/B (canvas/video lokal)
+dikerjakan JavaScript karena Pyodide tidak punya soket; yang di sini hanya aturan murni,
+tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
 """
 
 import json
@@ -170,6 +170,7 @@ def fidelity_candidates(meta):
 def _default_media_control():
     return {
         "selection_mode": "auto",
+        "visual_comparison": None,
         "frame_integrity": {"status": "not_run"},
         "av_sync": {"status": "not_run"},
         "transfer": {

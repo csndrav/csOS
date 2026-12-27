@@ -1,6 +1,8 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { buildStoredZip, type ZipEntry } from './chop';
 import {
+  buildVisualReport,
+  buildVisualSummary,
   candidateIdFromHash,
   compareFidelityInspections,
   COMPARISON_MAX_CANDIDATES,
@@ -51,6 +53,7 @@ import {
   type SiftSelectionMode,
   type SiftTimeline,
   type SiftTransferStats,
+  type SiftVisualComparisonSummary,
   type SiftWarning,
 } from './sift';
 import type { FromSiftWorker, ToSiftWorker } from './sift.worker';
@@ -72,6 +75,7 @@ export interface DownloadResult {
   selectionMode?: SiftSelectionMode;
   selectedCandidateId?: string;
   recommendedCandidateId?: string;
+  visualComparison?: SiftVisualComparisonSummary | null;
   aliases?: SiftCandidateAlias[];
   avSync?: SiftAvSync;
   frameIntegrity?: SiftFrameIntegrity;
@@ -829,6 +833,7 @@ export async function buildComparisonSession(
     warnings,
     candidates,
   };
+  session.visual = buildVisualReport(session, { provider: 'tikwm' });
   return { session, plan, blobs, rows };
 }
 
@@ -870,6 +875,7 @@ export async function finalizeComparisonSelection(
     selection_reason: reason,
     candidates: updatedRows,
   };
+  const visualComparison = buildVisualSummary(handle.session, chosen);
 
   return {
     blob,
@@ -886,6 +892,7 @@ export async function finalizeComparisonSelection(
     selectionMode: 'manual',
     selectedCandidateId: chosen.candidate_id,
     recommendedCandidateId: handle.session.recommended_id,
+    visualComparison,
     aliases: chosen.aliases,
     avSync: ins.avSync,
     frameIntegrity: { status: 'not_run' },

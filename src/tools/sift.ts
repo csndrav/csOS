@@ -1,7 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { toolStorageKey } from './storage';
 
-export const SIFT_VERSION = 'Basalt 1.5.0';
+export const SIFT_VERSION = 'Basalt 1.6.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
@@ -11,14 +11,23 @@ export const MAX_PHOTOS = 100;
 export const MAX_IMAGE_PIXELS = 50_000_000;
 /** Batas riwayat metadata permanen di browser. */
 export const MAX_HISTORY = 50;
-/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.5.0). */
+/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.6.0). */
 export const GALLERY_TTL_MS = 10 * 60 * 1000;
-/** Masa berlaku sesi comparison manual (30 menit, sama dengan Basalt 1.5.0). */
+/** Masa berlaku sesi comparison manual (30 menit, sama dengan Basalt 1.6.0). */
 export const COMPARISON_TTL_MS = 30 * 60 * 1000;
 /** Batas kandidat unik per sesi comparison manual. */
 export const COMPARISON_MAX_CANDIDATES = 8;
 /** Batas percobaan resume Range per transfer MP4. */
 export const RESUME_MAX_ATTEMPTS = 2;
+/** Masa berlaku izin pemutaran motion preview (120 detik, sama dengan Basalt 1.6.0). */
+export const VISUAL_TOKEN_TTL_MS = 120_000;
+/** Rentang dan langkah koreksi offset B dalam milidetik. */
+export const VISUAL_OFFSET_MIN_MS = -2000;
+export const VISUAL_OFFSET_MAX_MS = 2000;
+export const VISUAL_OFFSET_STEP_MS = 10;
+/** Pilihan zoom bersama dan durasi cuplikan motion preview (Basalt 1.6.0). */
+export const VISUAL_ZOOM_OPTIONS = ['fit', 1, 2, 4] as const;
+export const VISUAL_DURATION_OPTIONS = [3000, 4000, 5000] as const;
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
@@ -39,6 +48,19 @@ export type SiftAudioStatus = 'verified' | 'none' | 'unknown';
 export type SiftSelectionMode = 'auto' | 'manual';
 export type SiftAvSyncStatus = 'aligned' | 'unavailable' | 'partial' | 'offset_detected' | 'large_offset' | 'no_audio' | 'not_run';
 export type SiftFrameIntegrityStatus = 'not_run' | 'complete' | 'limited';
+export type SiftVisualZoom = (typeof VISUAL_ZOOM_OPTIONS)[number];
+export type SiftVisualView = 'area' | 'pixels';
+export type SiftVisualDurationMs = (typeof VISUAL_DURATION_OPTIONS)[number];
+export type SiftVisualAlignmentStatus = 'aligned' | 'approximate' | 'unknown';
+export type SiftVisualHdStatus =
+  | 'available'
+  | 'filtered'
+  | 'out_of_scope'
+  | 'skipped'
+  | 'failed'
+  | 'unavailable'
+  | 'ineligible';
+export type SiftVisualSourceRelation = 'same_bytes' | 'different_bytes' | 'unknown';
 export type SiftWarning =
   | 'FIDELITY_PARTIAL'
   | 'DURATION_MISMATCH'
@@ -48,7 +70,9 @@ export type SiftWarning =
   | 'TIMELINE_GAP'
   | 'AV_OFFSET_DETECTED'
   | 'FRAME_AUDIT_LIMITED'
-  | 'POTENTIAL_FREEZE';
+  | 'POTENTIAL_FREEZE'
+  | 'MULTIPLE_TIKTOKIO_HD'
+  | 'VISUAL_ALIGNMENT_LIMITED';
 export type SiftNaming = 'id' | 'title';
 export type SiftDuplicatePolicy = 'auto' | 'reuse' | 'keep';
 export type SiftDownloadStatus = 'downloaded' | 'reused';
@@ -66,8 +90,35 @@ export interface SiftCandidate {
 }
 
 export interface SiftCandidateAlias {
-  provider: 'tikwm';
+  provider: 'tikwm' | 'tiktokio';
   variant: SiftCandidate['kind'];
+}
+
+export interface SiftVisualHdReport {
+  status: SiftVisualHdStatus;
+  candidate_ids: string[];
+  source_relation: SiftVisualSourceRelation;
+  site_reference_status: 'not_checked';
+}
+
+export interface SiftVisualReport {
+  available: boolean;
+  left_id: string | null;
+  right_id: string | null;
+  frame_available: boolean;
+  motion_available: boolean;
+  warnings: string[];
+  tiktokio_hd: SiftVisualHdReport;
+}
+
+export interface SiftVisualComparisonSummary {
+  version: 1;
+  recommended_candidate_id: string;
+  selected_candidate_id: string;
+  selected_has_tiktokio_hd_alias: boolean;
+  tiktokio_hd_status: SiftVisualHdStatus;
+  source_relation: SiftVisualSourceRelation;
+  site_reference_status: 'not_checked';
 }
 
 export interface SiftTimeline {
@@ -206,6 +257,7 @@ export interface SiftComparisonSession {
   recommendation_reason: string;
   warnings: SiftWarning[];
   candidates: SiftComparisonCandidate[];
+  visual?: SiftVisualReport;
 }
 
 export interface SiftOptions {
@@ -255,6 +307,7 @@ export interface SiftPlan {
   original_status?: SiftOriginalStatus;
   candidates?: SiftCandidate[];
   selection_mode?: SiftSelectionMode;
+  visual_comparison?: SiftVisualComparisonSummary | null;
   frame_integrity?: SiftFrameIntegrity;
   av_sync?: SiftAvSync;
   transfer?: SiftTransferStats;
@@ -293,6 +346,7 @@ export interface SiftHistoryEntry {
   selection_mode?: SiftSelectionMode;
   selected_candidate_id?: string;
   recommended_candidate_id?: string;
+  visual_comparison?: SiftVisualComparisonSummary | null;
   aliases?: SiftCandidateAlias[];
   av_sync?: SiftAvSync;
   frame_integrity?: SiftFrameIntegrity;
@@ -319,6 +373,7 @@ export type SiftErrorCode =
   | 'E_QUALITY'
   | 'E_INTEGRITY'
   | 'E_COMPARISON_STALE'
+  | 'E_VISUAL_LIMIT'
   | 'E_BUSY'
   | 'E_PROVIDER'
   | 'E_NETWORK'
@@ -349,6 +404,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_QUALITY',
   'E_INTEGRITY',
   'E_COMPARISON_STALE',
+  'E_VISUAL_LIMIT',
   'E_BUSY',
   'E_PROVIDER',
   'E_NETWORK',
@@ -1016,6 +1072,231 @@ export function selectComparisonCandidate(
   return candidate;
 }
 
+/** Cek apakah kandidat (atau alias-nya) berasal dari provider & varian tertentu. */
+export function hasCandidateVariant(
+  candidate: Pick<SiftComparisonCandidate, 'variant' | 'aliases'>,
+  provider: SiftCandidateAlias['provider'],
+  variant: SiftCandidate['kind'],
+): boolean {
+  if (candidate.aliases.some((a) => a.provider === provider && a.variant === variant)) return true;
+  return provider === 'tikwm' && candidate.variant === variant;
+}
+
+/**
+ * Bangun laporan visual comparison selaras `comparison.visual_report` di Basalt 1.6.0.
+ * Di browser, sumber jaringan hanya TikWM sehingga `tiktokio_hd.status` bernilai `'out_of_scope'`
+ * kecuali sesi membawa kandidat/alias `tiktokio` (mis. dari fixture atau impor sesi).
+ */
+export function buildVisualReport(
+  session: Pick<SiftComparisonSession, 'candidates' | 'recommended_id'>,
+  opts: { wm?: boolean; provider?: 'auto' | 'tikwm' | 'tiktokio'; tiktokioEnabled?: boolean } = {},
+): SiftVisualReport {
+  const wm = opts.wm ?? false;
+  const provider = opts.provider ?? 'tikwm';
+  const tiktokioEnabled = opts.tiktokioEnabled ?? false;
+
+  const selectable = session.candidates.filter((c) => c.selectable);
+  const ordered = [...selectable].sort((a, b) => {
+    if (a.recommended !== b.recommended) return a.recommended ? -1 : 1;
+    if (a.inspection && b.inspection) return compareFidelityInspections(b.inspection, a.inspection);
+    return 0;
+  });
+  const rec = session.recommended_id;
+  const isHd = (c: SiftComparisonCandidate) => hasCandidateVariant(c, 'tiktokio', 'mp4_hd');
+  const hdIds = ordered.filter(isHd).map((c) => c.candidate_id);
+  const alternatives = ordered.filter((c) => c.candidate_id !== rec).map((c) => c.candidate_id);
+
+  let status: SiftVisualHdStatus;
+  if (wm) {
+    status = 'filtered';
+  } else if (provider === 'tikwm' || (provider === 'auto' && !tiktokioEnabled)) {
+    status = 'out_of_scope';
+  } else if (hdIds.length > 0) {
+    status = 'available';
+  } else if (session.candidates.some(isHd)) {
+    status = 'ineligible';
+  } else if (session.candidates.some((c) => !c.selectable && c.error === 'E_BUSY' && isHd(c))) {
+    status = 'skipped';
+  } else if (session.candidates.some((c) => !c.selectable && !!c.error && isHd(c))) {
+    status = 'failed';
+  } else {
+    status = 'unavailable';
+  }
+
+  const finalIds = status === 'available' ? hdIds : [];
+  const rightId = finalIds.find((id) => id !== rec) ?? alternatives[0] ?? null;
+  const relation: SiftVisualSourceRelation =
+    finalIds.length === 0 ? 'unknown' : finalIds.includes(rec) ? 'same_bytes' : 'different_bytes';
+  const available = rightId !== null;
+
+  return {
+    available,
+    left_id: available ? rec : ordered[0]?.candidate_id ?? rec ?? null,
+    right_id: rightId,
+    frame_available: available,
+    motion_available: available,
+    warnings: [],
+    tiktokio_hd: {
+      status,
+      candidate_ids: finalIds,
+      source_relation: relation,
+      site_reference_status: 'not_checked',
+    },
+  };
+}
+
+/** Ringkasan receipt `visual_comparison` untuk riwayat unduhan pilihan manual (Basalt 1.6.0). */
+export function buildVisualSummary(
+  session: Pick<SiftComparisonSession, 'candidates' | 'recommended_id' | 'visual'>,
+  candidate: Pick<SiftComparisonCandidate, 'candidate_id' | 'variant' | 'aliases'>,
+): SiftVisualComparisonSummary {
+  const hd = (session.visual ?? buildVisualReport(session)).tiktokio_hd;
+  return {
+    version: 1,
+    recommended_candidate_id: session.recommended_id,
+    selected_candidate_id: candidate.candidate_id,
+    selected_has_tiktokio_hd_alias: hasCandidateVariant(candidate, 'tiktokio', 'mp4_hd'),
+    tiktokio_hd_status: hd.status,
+    source_relation: hd.source_relation,
+    site_reference_status: 'not_checked',
+  };
+}
+
+export function clampVisualOffset(ms: number): number {
+  if (!Number.isFinite(ms)) return 0;
+  const snapped = Math.round(ms / VISUAL_OFFSET_STEP_MS) * VISUAL_OFFSET_STEP_MS;
+  return Math.max(VISUAL_OFFSET_MIN_MS, Math.min(VISUAL_OFFSET_MAX_MS, snapped));
+}
+
+export function visualTimeBounds(
+  spanAMs: number,
+  spanBMs: number,
+  offsetBMs: number,
+): { minMs: number; maxMs: number } {
+  const offset = clampVisualOffset(offsetBMs);
+  const safeA = Number.isFinite(spanAMs) && spanAMs > 0 ? spanAMs : 0;
+  const safeB = Number.isFinite(spanBMs) && spanBMs > 0 ? spanBMs : 0;
+  const minMs = Math.max(0, -offset);
+  const maxMs = Math.max(minMs, Math.min(safeA, safeB - offset));
+  return { minMs, maxMs };
+}
+
+/**
+ * Hitung kotak crop `[x, y, w, h]` pada koordinat tampilan video untuk mode `area` (area relatif sama)
+ * atau `pixels` (jumlah piksel asli) dengan zoom `fit | 1 | 2 | 4`.
+ */
+export function computeVisualCrop(
+  displayW: number,
+  displayH: number,
+  view: SiftVisualView,
+  zoom: SiftVisualZoom,
+  centerX: number,
+  centerY: number,
+  longestSide: number = Math.max(displayW, displayH),
+): [number, number, number, number] {
+  const W = Math.max(1, Math.round(displayW));
+  const H = Math.max(1, Math.round(displayH));
+  const cx = Number.isFinite(centerX) ? Math.max(0, Math.min(1, centerX)) : 0.5;
+  const cy = Number.isFinite(centerY) ? Math.max(0, Math.min(1, centerY)) : 0.5;
+
+  let w = W;
+  let h = H;
+  if (zoom !== 'fit') {
+    if (view === 'pixels') {
+      w = Math.min(W, Math.max(1, Math.floor(320 / zoom)));
+      h = Math.min(H, Math.max(1, Math.floor(240 / zoom)));
+    } else {
+      const longest = Math.max(1, longestSide);
+      const scale = Math.min(1, 320 / longest / zoom);
+      w = Math.min(W, Math.max(1, Math.round(W * scale)));
+      h = Math.min(H, Math.max(1, Math.round(H * scale)));
+    }
+  }
+  const x = Math.max(0, Math.min(W - w, Math.round(cx * W - w / 2)));
+  const y = Math.max(0, Math.min(H - h, Math.round(cy * H - h / 2)));
+  return [x, y, w, h];
+}
+
+export function visualAlignmentStatus(
+  deltaMs: number,
+  intervalAMs: number | null | undefined,
+  intervalBMs: number | null | undefined,
+  scopeComplete: boolean,
+): SiftVisualAlignmentStatus {
+  if (!scopeComplete || !intervalAMs || !intervalBMs || intervalAMs <= 0 || intervalBMs <= 0 || !Number.isFinite(deltaMs)) {
+    return 'unknown';
+  }
+  const tolerance = Math.max(intervalAMs, intervalBMs) / 2 + 2;
+  return Math.abs(deltaMs) <= tolerance ? 'aligned' : 'approximate';
+}
+
+export function visualAlignmentLabel(status: SiftVisualAlignmentStatus, lang: HomeLang): string {
+  const id = lang === 'id';
+  switch (status) {
+    case 'aligned':
+      return id ? 'Selaras' : 'Aligned';
+    case 'approximate':
+      return id ? 'Perkiraan' : 'Approximate';
+    default:
+      return id ? 'Tidak diketahui' : 'Unknown';
+  }
+}
+
+export function visualCandidateLabel(
+  candidate: Pick<SiftComparisonCandidate, 'candidate_id' | 'variant' | 'aliases' | 'inspection'>,
+  recommendedId: string,
+  lang: HomeLang,
+): string {
+  const id = lang === 'id';
+  const hd = hasCandidateVariant(candidate, 'tiktokio', 'mp4_hd');
+  const provider = candidate.aliases[0]?.provider ?? 'tikwm';
+  const v = candidate.inspection?.video;
+  const parts = [`${provider} / ${candidate.variant}`];
+  if (hd) parts.push(id ? 'Kandidat TikTokio HD' : 'TikTokio HD candidate');
+  if (candidate.candidate_id === recommendedId) parts.push(id ? 'Rekomendasi Source' : 'Source recommendation');
+  if (v && v.width > 0 && v.height > 0) parts.push(`${id ? 'aktual' : 'actual'} ${v.width}×${v.height}`);
+  return parts.join(' · ');
+}
+
+export function visualHdStatusLabel(
+  status: SiftVisualHdStatus,
+  relation: SiftVisualSourceRelation,
+  lang: HomeLang,
+): string {
+  const id = lang === 'id';
+  const statusText: Record<SiftVisualHdStatus, string> = id
+    ? {
+        available: 'tersedia',
+        filtered: 'tersaring oleh watermark',
+        out_of_scope: 'di luar cakupan browser (TikWM saja)',
+        skipped: 'dilewati',
+        failed: 'gagal diperiksa',
+        unavailable: 'tidak tersedia',
+        ineligible: 'tidak memenuhi syarat',
+      }
+    : {
+        available: 'available',
+        filtered: 'filtered by watermark',
+        out_of_scope: 'out of browser scope (TikWM only)',
+        skipped: 'skipped',
+        failed: 'failed inspection',
+        unavailable: 'unavailable',
+        ineligible: 'ineligible',
+      };
+  const relationText: Record<SiftVisualSourceRelation, string> = id
+    ? {
+        same_bytes: 'Isi file identik',
+        different_bytes: 'Isi file berbeda',
+        unknown: 'Belum dibandingkan',
+      }
+    : {
+        same_bytes: 'Identical bytes',
+        different_bytes: 'Different bytes',
+        unknown: 'Not compared',
+      };
+  return `${id ? 'Kandidat TikTokio HD' : 'TikTokio HD candidate'} ${statusText[status]} · ${relationText[relation]}`;
+}
+
 export function avSyncLabel(status: SiftAvSyncStatus, lang: HomeLang): string {
   const id = lang === 'id';
   switch (status) {
@@ -1225,6 +1506,22 @@ const VALID_WARNINGS: ReadonlySet<string> = new Set<SiftWarning>([
   'AV_OFFSET_DETECTED',
   'FRAME_AUDIT_LIMITED',
   'POTENTIAL_FREEZE',
+  'MULTIPLE_TIKTOKIO_HD',
+  'VISUAL_ALIGNMENT_LIMITED',
+]);
+const VALID_VISUAL_HD_STATUS: ReadonlySet<string> = new Set<SiftVisualHdStatus>([
+  'available',
+  'filtered',
+  'out_of_scope',
+  'skipped',
+  'failed',
+  'unavailable',
+  'ineligible',
+]);
+const VALID_VISUAL_RELATION: ReadonlySet<string> = new Set<SiftVisualSourceRelation>([
+  'same_bytes',
+  'different_bytes',
+  'unknown',
 ]);
 
 export function parseHistory(raw: string | null): SiftHistoryEntry[] {
@@ -1281,12 +1578,32 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         e.selection_mode === 'manual' || e.selection_mode === 'auto' ? e.selection_mode : undefined;
       const selectedCandidateId = typeof e.selected_candidate_id === 'string' ? e.selected_candidate_id : undefined;
       const recommendedCandidateId = typeof e.recommended_candidate_id === 'string' ? e.recommended_candidate_id : undefined;
+      const vc = e.visual_comparison;
+      const visualComparison: SiftVisualComparisonSummary | undefined =
+        vc &&
+        typeof vc === 'object' &&
+        vc.version === 1 &&
+        typeof vc.recommended_candidate_id === 'string' &&
+        typeof vc.selected_candidate_id === 'string' &&
+        typeof vc.selected_has_tiktokio_hd_alias === 'boolean' &&
+        VALID_VISUAL_HD_STATUS.has(vc.tiktokio_hd_status) &&
+        VALID_VISUAL_RELATION.has(vc.source_relation)
+          ? {
+              version: 1,
+              recommended_candidate_id: vc.recommended_candidate_id,
+              selected_candidate_id: vc.selected_candidate_id,
+              selected_has_tiktokio_hd_alias: vc.selected_has_tiktokio_hd_alias,
+              tiktokio_hd_status: vc.tiktokio_hd_status,
+              source_relation: vc.source_relation,
+              site_reference_status: 'not_checked',
+            }
+          : undefined;
       const aliases = Array.isArray(e.aliases)
         ? e.aliases.filter(
             (a): a is SiftCandidateAlias =>
               !!a &&
               typeof a === 'object' &&
-              (a as SiftCandidateAlias).provider === 'tikwm' &&
+              ((a as SiftCandidateAlias).provider === 'tikwm' || (a as SiftCandidateAlias).provider === 'tiktokio') &&
               ((a as SiftCandidateAlias).variant === 'mp4_hd' ||
                 (a as SiftCandidateAlias).variant === 'mp4_nowm' ||
                 (a as SiftCandidateAlias).variant === 'mp4_wm'),
@@ -1335,6 +1652,7 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         ...(selectionMode ? { selection_mode: selectionMode } : {}),
         ...(selectedCandidateId ? { selected_candidate_id: selectedCandidateId } : {}),
         ...(recommendedCandidateId ? { recommended_candidate_id: recommendedCandidateId } : {}),
+        ...(visualComparison ? { visual_comparison: visualComparison } : {}),
         ...(aliases && aliases.length > 0 ? { aliases } : {}),
         ...(avSync ? { av_sync: avSync } : {}),
         ...(frameIntegrity ? { frame_integrity: frameIntegrity } : {}),
@@ -1423,6 +1741,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_QUALITY: 'Could not verify a watermark-free MP4 stream for Source Fidelity.',
     E_INTEGRITY: 'SHA-256 verification failed for the output file.',
     E_COMPARISON_STALE: 'This comparison session or candidate expired. Run Compare again.',
+    E_VISUAL_LIMIT: 'Inspection limit reached or frame could not be decoded. Try another position.',
     E_BUSY: 'Another comparison or download is using the session quota.',
     E_PROVIDER: 'Provider returned an unusable reply. Try again shortly.',
     E_NETWORK: 'Could not reach the download service. Check your connection.',
@@ -1443,6 +1762,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_QUALITY: 'Tidak dapat memverifikasi stream MP4 tanpa watermark untuk Source Fidelity.',
     E_INTEGRITY: 'Verifikasi SHA-256 gagal untuk berkas hasil.',
     E_COMPARISON_STALE: 'Sesi perbandingan atau kandidat sudah kedaluwarsa. Jalankan Bandingkan lagi.',
+    E_VISUAL_LIMIT: 'Batas inspeksi tercapai atau frame tidak dapat didekode. Coba posisi lain.',
     E_BUSY: 'Kuota sesi perbandingan sedang penuh. Batalkan atau selesaikan sesi lain.',
     E_PROVIDER: 'Balasan penyedia tidak bisa dipakai. Coba lagi sebentar.',
     E_NETWORK: 'Tidak bisa menjangkau layanan unduh. Periksa koneksi.',

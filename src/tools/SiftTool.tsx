@@ -4,6 +4,7 @@ import type { HomeLang } from '../lib/homeCopy';
 import { formatBytes } from './chop';
 import {
   avSyncLabel,
+  buildVisualReport,
   DEFAULTS,
   filterHistory,
   formatDuration,
@@ -23,6 +24,8 @@ import {
   siftErrorMessage,
   SiftFailure,
   variantLabel,
+  visualCandidateLabel,
+  visualHdStatusLabel,
   writeHistory,
   type SiftAvSync,
   type SiftCandidateAlias,
@@ -42,6 +45,7 @@ import {
   type SiftSelectionMode,
   type SiftTimeline,
   type SiftTransferStats,
+  type SiftVisualComparisonSummary,
   type SiftWarning,
 } from './sift';
 import {
@@ -57,6 +61,7 @@ import {
   verifyBlobSha256,
   type ComparisonSessionHandle,
 } from './siftEngine';
+import { SiftVisualCompare } from './SiftVisualCompare';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 // Memakai kelas `chop-*` karena Sift satu keluarga dengan Chop (Media Tools): kartu, segmen, dan daftar yang sama.
@@ -77,6 +82,7 @@ interface SavedItem {
   selectionMode?: SiftSelectionMode;
   selectedCandidateId?: string;
   recommendedCandidateId?: string;
+  visualComparison?: SiftVisualComparisonSummary | null;
   aliases?: SiftCandidateAlias[];
   avSync?: SiftAvSync;
   frameIntegrity?: SiftFrameIntegrity;
@@ -171,6 +177,10 @@ const COPY = {
     recommended: 'Recommended',
     saveSelectedCandidate: 'Save selected',
     manualSelection: 'Manual selection',
+    compareVisual: 'Compare visuals',
+    singleUnique: 'Only one unique source is available to select.',
+    visualReceipt: (selectedId: string, hasHd: boolean, recommendedId: string, relation: string) =>
+      `Manual choice ${selectedId}${hasHd ? ' · TikTokio HD candidate' : ''} · Recommended ${recommendedId} · ${relation}`,
     avTimingLabel: 'AV timing',
     frameAuditLabel: 'Frame audit',
     timelineGaps: (gaps: number, maxMs: number | null) =>
@@ -280,6 +290,10 @@ const COPY = {
     recommended: 'Rekomendasi',
     saveSelectedCandidate: 'Simpan pilihan',
     manualSelection: 'Pilihan manual',
+    compareVisual: 'Bandingkan visual',
+    singleUnique: 'Satu sumber unik dapat dipilih.',
+    visualReceipt: (selectedId: string, hasHd: boolean, recommendedId: string, relation: string) =>
+      `Pilihan manual ${selectedId}${hasHd ? ' · Kandidat TikTokio HD' : ''} · Rekomendasi ${recommendedId} · ${relation}`,
     avTimingLabel: 'Timing AV',
     frameAuditLabel: 'Audit frame',
     timelineGaps: (gaps: number, maxMs: number | null) =>
@@ -353,6 +367,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const [selectedPhotos, setSelectedPhotos] = useState<number[]>([]);
   const [comparison, setComparison] = useState<{ handle: ComparisonSessionHandle; key: string } | null>(null);
   const [chosenCandidate, setChosenCandidate] = useState('');
+  const [visualOpen, setVisualOpen] = useState(false);
   const [items, setItems] = useState<SavedItem[]>([]);
   const [history, setHistory] = useState<SiftHistoryEntry[]>(() => readHistory());
   const [search, setSearch] = useState('');
@@ -581,6 +596,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       ...(result.selectionMode ? { selection_mode: result.selectionMode } : {}),
       ...(result.selectedCandidateId ? { selected_candidate_id: result.selectedCandidateId } : {}),
       ...(result.recommendedCandidateId ? { recommended_candidate_id: result.recommendedCandidateId } : {}),
+      ...(result.visualComparison ? { visual_comparison: result.visualComparison } : {}),
       ...(result.aliases && result.aliases.length > 0 ? { aliases: result.aliases } : {}),
       ...(result.avSync ? { av_sync: result.avSync } : {}),
       ...(result.frameIntegrity ? { frame_integrity: result.frameIntegrity } : {}),
@@ -614,6 +630,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           selectionMode: result.selectionMode,
           selectedCandidateId: result.selectedCandidateId,
           recommendedCandidateId: result.recommendedCandidateId,
+          visualComparison: result.visualComparison,
           aliases: result.aliases,
           avSync: result.avSync,
           frameIntegrity: result.frameIntegrity,
@@ -633,6 +650,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     const ctl = new AbortController();
     abortRef.current = ctl;
     setError(null);
+    setVisualOpen(false);
     setPhase('compare');
     setProgress({ loaded: 0, total: null });
     try {
@@ -657,15 +675,18 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   };
 
   const cancelComparison = () => {
+    setVisualOpen(false);
     setComparison(null);
     setChosenCandidate('');
   };
 
-  const publishComparison = async () => {
-    if (!comparison || !chosenCandidate || running) return;
+  const publishComparison = async (overrideId?: string) => {
+    const targetId = overrideId ?? chosenCandidate;
+    if (!comparison || !targetId || running) return;
     const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source' };
+    setVisualOpen(false);
     try {
-      const result = await finalizeComparisonSelection(comparison.handle, chosenCandidate, lang);
+      const result = await finalizeComparisonSelection(comparison.handle, targetId, lang);
       recordSavedResult(comparison.handle.plan, compareOpts, result);
       setComparison(null);
       setChosenCandidate('');
@@ -710,6 +731,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       resume: opts.resume ?? true,
     });
     setPreview(null);
+    setVisualOpen(false);
     setComparison(null);
     setChosenCandidate('');
     setSelectedPhotos([]);
@@ -768,7 +790,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             <button type="button" aria-pressed={view === 'download'} onClick={() => setView('download')}>
               {copy.tabDownload}
             </button>
-            <button type="button" aria-pressed={view === 'history'} onClick={() => setView('history')}>
+            <button type="button" aria-pressed={view === 'history'} onClick={() => { setVisualOpen(false); setView('history'); }}>
               {copy.tabHistory(history.length)}
             </button>
           </div>
@@ -955,75 +977,102 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
               </div>
             )}
 
-            {comparisonActive && comparison && (
-              <section className="sift-compare" aria-label={copy.compareTitle}>
-                <div className="sift-preview-head">
-                  <strong className="chop-item-name">{copy.compareTitle}</strong>
-                  <span className="sift-badge">
-                    {copy.compareMeta(
-                      comparison.handle.session.video_id,
-                      Math.max(1, Math.round((comparison.handle.session.expires_at - comparison.handle.session.created_at) / 60_000)),
-                    )}
-                  </span>
-                </div>
-                <span className="sift-fidelity-reason">{comparison.handle.session.recommendation_reason}</span>
-                {comparison.handle.session.warnings.length > 0 && (
-                  <span className="sift-mono sift-fidelity-warn">{comparison.handle.session.warnings.join(' · ')}</span>
-                )}
-                <div className="sift-compare-list" role="radiogroup" aria-label={copy.compareTitle}>
-                  {comparison.handle.session.candidates.map((cand) => {
-                    const ins = cand.inspection;
-                    const spec = ins ? formatFidelitySummary(ins.video) : '';
-                    const aliasText = cand.aliases.length > 1 ? cand.aliases.map((a) => a.variant).join(', ') : '';
-                    return (
-                      <label key={cand.candidate_id} className={`sift-compare-item${!cand.selectable ? ' is-disabled' : ''}`}>
-                        <input
-                          type="radio"
-                          name={`${uid}-candidate`}
-                          disabled={!cand.selectable || running}
-                          checked={chosenCandidate === cand.candidate_id}
-                          onChange={() => setChosenCandidate(cand.candidate_id)}
-                        />
-                        <div className="sift-compare-body">
-                          <div className="sift-preview-head">
-                            <strong>{variantLabel(cand.variant, lang)}</strong>
-                            {cand.recommended && <span className="sift-badge is-verified">{copy.recommended}</span>}
-                            {cand.error && <span className="sift-badge is-warn">{cand.error}</span>}
-                          </div>
-                          <span className="sift-mono">
-                            {[
-                              spec,
-                              cand.bytes ? formatBytes(cand.bytes) : '',
-                              cand.av_sync ? `${copy.avTimingLabel}: ${avSyncLabel(cand.av_sync.status, lang)}` : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                          {aliasText && (
+            {comparisonActive && comparison && (() => {
+              const visualReport = comparison.handle.session.visual ?? buildVisualReport(comparison.handle.session, { provider: 'tikwm' });
+              const hd = visualReport.tiktokio_hd;
+              return (
+                <section className="sift-compare" aria-label={copy.compareTitle}>
+                  <div className="sift-preview-head">
+                    <strong className="chop-item-name">{copy.compareTitle}</strong>
+                    <span className="sift-badge">
+                      {copy.compareMeta(
+                        comparison.handle.session.video_id,
+                        Math.max(1, Math.round((comparison.handle.session.expires_at - comparison.handle.session.created_at) / 60_000)),
+                      )}
+                    </span>
+                  </div>
+                  <span className="sift-fidelity-reason">{comparison.handle.session.recommendation_reason}</span>
+                  <span className="sift-mono">{visualHdStatusLabel(hd.status, hd.source_relation, lang)}</span>
+                  {comparison.handle.session.warnings.length > 0 && (
+                    <span className="sift-mono sift-fidelity-warn">{comparison.handle.session.warnings.join(' · ')}</span>
+                  )}
+                  <div className="sift-compare-list" role="radiogroup" aria-label={copy.compareTitle}>
+                    {comparison.handle.session.candidates.map((cand) => {
+                      const ins = cand.inspection;
+                      const spec = ins ? formatFidelitySummary(ins.video) : '';
+                      const aliasText = cand.aliases.length > 1 ? cand.aliases.map((a) => `${a.provider}/${a.variant}`).join(', ') : '';
+                      return (
+                        <label key={cand.candidate_id} className={`sift-compare-item${!cand.selectable ? ' is-disabled' : ''}`}>
+                          <input
+                            type="radio"
+                            name={`${uid}-candidate`}
+                            disabled={!cand.selectable || running}
+                            checked={chosenCandidate === cand.candidate_id}
+                            onChange={() => setChosenCandidate(cand.candidate_id)}
+                          />
+                          <div className="sift-compare-body">
+                            <div className="sift-preview-head">
+                              <strong>{visualCandidateLabel(cand, comparison.handle.session.recommended_id, lang)}</strong>
+                              {cand.recommended && <span className="sift-badge is-verified">{copy.recommended}</span>}
+                              {cand.error && <span className="sift-badge is-warn">{cand.error}</span>}
+                            </div>
                             <span className="sift-mono">
-                              {copy.aliasLabel}: {aliasText}
+                              {[
+                                spec,
+                                cand.bytes ? formatBytes(cand.bytes) : '',
+                                cand.av_sync ? `${copy.avTimingLabel}: ${avSyncLabel(cand.av_sync.status, lang)}` : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </span>
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-                <div className="sift-row-actions">
-                  <button
-                    type="button"
-                    className="chop-save"
-                    disabled={running || !chosenCandidate}
-                    onClick={() => void publishComparison()}
-                  >
-                    {copy.saveSelectedCandidate}
-                  </button>
-                  <button type="button" className="chop-btn is-ghost sift-mini-btn" disabled={running} onClick={cancelComparison}>
-                    {copy.cancel}
-                  </button>
-                </div>
-              </section>
-            )}
+                            {aliasText && (
+                              <span className="sift-mono">
+                                {copy.aliasLabel}: {aliasText}
+                              </span>
+                            )}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {visualReport.available ? (
+                    visualOpen ? (
+                      <SiftVisualCompare
+                        handle={comparison.handle}
+                        lang={lang}
+                        busy={running}
+                        onSelect={(cid) => {
+                          setChosenCandidate(cid);
+                          void publishComparison(cid);
+                        }}
+                        onClose={() => setVisualOpen(false)}
+                      />
+                    ) : (
+                      <div className="sift-row-actions">
+                        <button type="button" className="chop-dry sift-mini-btn" disabled={running} onClick={() => setVisualOpen(true)}>
+                          {copy.compareVisual}
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <span className="sift-mono">{copy.singleUnique}</span>
+                  )}
+                  <div className="sift-row-actions">
+                    <button
+                      type="button"
+                      className="chop-save"
+                      disabled={running || !chosenCandidate}
+                      onClick={() => void publishComparison()}
+                    >
+                      {copy.saveSelectedCandidate}
+                    </button>
+                    <button type="button" className="chop-btn is-ghost sift-mini-btn" disabled={running} onClick={cancelComparison}>
+                      {copy.cancel}
+                    </button>
+                  </div>
+                </section>
+              );
+            })()}
 
             {preview && (
               <section className={`sift-preview${previewStale ? ' is-stale' : ''}`} aria-label={copy.previewTitle}>
@@ -1180,6 +1229,16 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                                 {item.selectionMode === 'manual' && item.selectedCandidateId && (
                                   <span className="sift-mono">
                                     {copy.manualSelection} · {item.selectedCandidateId}
+                                  </span>
+                                )}
+                                {item.visualComparison && (
+                                  <span className="sift-mono">
+                                    {copy.visualReceipt(
+                                      item.visualComparison.selected_candidate_id,
+                                      item.visualComparison.selected_has_tiktokio_hd_alias,
+                                      item.visualComparison.recommended_candidate_id,
+                                      item.visualComparison.source_relation,
+                                    )}
                                   </span>
                                 )}
                                 {(item.avSync || item.frameIntegrity) && (
@@ -1341,6 +1400,16 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                           {entry.selection_mode === 'manual' && entry.selected_candidate_id && (
                             <span className="sift-mono">
                               {copy.manualSelection} · {entry.selected_candidate_id}
+                            </span>
+                          )}
+                          {entry.visual_comparison && (
+                            <span className="sift-mono">
+                              {copy.visualReceipt(
+                                entry.visual_comparison.selected_candidate_id,
+                                entry.visual_comparison.selected_has_tiktokio_hd_alias,
+                                entry.visual_comparison.recommended_candidate_id,
+                                entry.visual_comparison.source_relation,
+                              )}
                             </span>
                           )}
                           {(entry.av_sync || entry.frame_integrity) && (
