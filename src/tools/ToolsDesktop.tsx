@@ -330,12 +330,17 @@ export function ToolsDesktop() {
         const z = ++zSeq.current;
         const same = d0.ws.find((w) => !w.closing && sameWin(w.win, next));
         if (same) {
+          const dockOrigin = same.minimized
+            ? rectOf(document.querySelector(`[data-dock-win="${same.key}"]`))
+            : null;
           const restored = d0.ws.map((w) => {
             if (w.key !== same.key) return w;
             const changedPreset = presetId && presetId !== w.presetId;
             return {
               ...w,
               minimized: false,
+              frozen: undefined,
+              origin: w.minimized ? (dockOrigin ?? origin ?? null) : w.origin,
               z,
               presetId: presetId ?? w.presetId,
               resetKey: changedPreset ? w.resetKey + 1 : w.resetKey,
@@ -392,12 +397,13 @@ export function ToolsDesktop() {
 
   const restoreWin = useCallback(
     (key: number, fromEl?: Element | null) => {
-      const r = fromEl?.getBoundingClientRect();
+      const el = fromEl ?? document.querySelector(`[data-dock-win="${key}"]`);
+      const r = el?.getBoundingClientRect();
       const restoreOrigin: Rect | null = r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
       setDesk((d0) => {
         const z = ++zSeq.current;
         const nextWs = d0.ws.map((w) =>
-          w.key === key ? { ...w, minimized: false, frozen: undefined, origin: restoreOrigin ?? w.origin, z } : w,
+          w.key === key ? { ...w, minimized: false, frozen: undefined, origin: restoreOrigin, z } : w,
         );
         return normalize({ ...d0, ws: nextWs }, mobile, key);
       });
@@ -456,7 +462,8 @@ export function ToolsDesktop() {
     if (!live.length) return;
     historyGuard.current = false;
     fromPop.current = true;
-    closeWin(live[live.length - 1].key);
+    const target = front ?? live[live.length - 1];
+    closeWin(target.key);
     fromPop.current = false;
     if (live.length > 1) ensureHistoryGuard();
   });
@@ -532,11 +539,14 @@ export function ToolsDesktop() {
       if (picked.current === null) {
         document.querySelector<HTMLElement>(`.dock-item[data-folder="${lastModalKind.current}"]`)?.focus({ preventScroll: true });
       } else if (picked.current === winId) {
+        const finePointer = window.matchMedia('(pointer: fine)').matches;
         const target =
           winId === 'calculator'
             ? '.calc-input'
             : winId === 'ideavault'
-              ? '.iv-input'
+              ? finePointer
+                ? '.iv-input'
+                : '.tw-close'
               : winId === 'vertex'
                 ? '.vertex-price'
                 : '.tw-close';

@@ -198,7 +198,7 @@ export function useVoice(
     setPreview('');
     setMessage('');
     setPending(null);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
@@ -234,7 +234,7 @@ export function useVoice(
     }
     cursor.current = next.cursor;
     setText(next.value);
-    if (!document.hidden && !ta.closest('[inert]') && ta.form?.contains(document.activeElement)) ta.focus();
+    if (!document.hidden && !ta.closest('[inert]') && ta.form?.contains(document.activeElement)) ta.focus({ preventScroll: true });
   }
 
   function finish(final: string, error: string) {
@@ -256,7 +256,7 @@ export function useVoice(
     setText(next.value);
     setPending(null);
     setMessage('');
-    input.current.focus();
+    input.current.focus({ preventScroll: true });
   }
 
   function toggle() {
@@ -275,7 +275,7 @@ export function useVoice(
       setSetup(true);
       return;
     }
-    if (setup) mic.current?.focus();
+    if (setup) mic.current?.focus({ preventScroll: true });
     informed.current.add(backend);
     setSetup(false);
     setPhase('request');
@@ -310,7 +310,7 @@ export function useVoice(
     setOverflow('');
     setMessage('');
     setCopied(false);
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   }
 
   function shortcut(e: React.KeyboardEvent) {

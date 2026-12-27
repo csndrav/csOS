@@ -2918,6 +2918,7 @@
     min-height: 120px;
   }
   /* di bawah 16 px iOS memperbesar halaman saat kolom difokus */
+  .iv-input,
   .iv-edit textarea {
     font-size: 16px;
   }
@@ -3233,12 +3234,33 @@
   .calc:has(.calc-sci-panel:not([hidden])) .calc-main {
     gap: 6px;
   }
-  /* IdeaVault: sintaks rapi dan target ketuk lebih lega */
+  /* IdeaVault: sintaks rapi, ruang papan lebih lega saat fokus/keyboard, dan target ketuk nyaman */
+  .iv-composer:focus-within .iv-input {
+    min-height: 56px;
+  }
+  .iv-input {
+    padding: 12px 0;
+  }
   .iv-hint {
     text-wrap: balance;
   }
   .iv-chip {
     min-height: 34px;
+  }
+  .iv-main:has(.iv-composer:focus-within) .iv-fab.is-ready .iv-fab-label {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+  }
+  @media (max-height: 620px) {
+    .iv-fab.is-ready .iv-fab-label {
+      max-width: 0;
+      margin-left: 0;
+      opacity: 0;
+    }
+    .iv-board-scroll {
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
   }
   /* Vertex: ringkas kartu KPI & grafik agar kontrol lebih dekat di atas lipatan */
   [data-win='vertex'] .vertex-scroll {

@@ -22,6 +22,28 @@ function toDockTransform(from: Rect, to: Rect, stageX: number): { transform: str
   return { transform: `translate(${to.x + stageX - from.x}px, ${to.y - from.y}px) scale(${sx}, ${sy})` };
 }
 
+function liveStageX(el: HTMLElement, fallback: number): number {
+  const stage = el.closest('.tools-stage');
+  if (!stage) return fallback;
+  const tf = getComputedStyle(stage).transform;
+  if (!tf || tf === 'none') return 0;
+  try {
+    return -new DOMMatrixReadOnly(tf).m41;
+  } catch {
+    return fallback;
+  }
+}
+
+function restingRectOf(el: Element | null): Rect | null {
+  if (!el) return null;
+  if (el instanceof HTMLElement && el.offsetParent instanceof HTMLElement && el.offsetWidth > 0) {
+    const parent = el.offsetParent.getBoundingClientRect();
+    return { x: parent.left + el.offsetLeft, y: parent.top + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  const r = el.getBoundingClientRect();
+  return r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+}
+
 interface Props {
   id: string;
   winKey?: number;
@@ -94,9 +116,10 @@ export function ToolWindow({
       return;
     }
     el.style.transformOrigin = '0 0';
+    const currentStageX = liveStageX(el, stageX);
     const a = el.animate(
       [
-        { opacity: 0.2, ...toDockTransform(rect, origin, stageX) },
+        { opacity: 0.2, ...toDockTransform(rect, origin, currentStageX) },
         { opacity: 1, transform: 'translate(0px, 0px) scale(1, 1)' },
       ],
       { duration: WIN_OPEN_MS, easing: WIN_EASE },
@@ -127,6 +150,7 @@ export function ToolWindow({
     const el = elRef.current!;
     minAnimRef.current?.cancel();
     minAnimRef.current = null;
+    el.getAnimations().forEach((a) => a.cancel());
     const clearInline = () => {
       el.style.visibility = '';
       el.style.opacity = '';
@@ -135,12 +159,13 @@ export function ToolWindow({
       el.style.transformOrigin = '';
     };
 
+    const currentStageX = liveStageX(el, stageX);
+
     if (nextMin) {
       const targetEl =
         (winKey !== undefined ? document.querySelector(`[data-dock-win="${winKey}"]`) : null) ??
         document.querySelector('.tools-dock');
-      const tr = targetEl?.getBoundingClientRect();
-      const target: Rect | null = tr && tr.width > 0 ? { x: tr.left, y: tr.top, w: tr.width, h: tr.height } : null;
+      const target = restingRectOf(targetEl);
 
       el.style.visibility = 'visible';
       el.style.opacity = '1';
@@ -165,7 +190,7 @@ export function ToolWindow({
               return el.animate(
                 [
                   { opacity: 1, transform: 'translate(0px, 0px) scale(1, 1)' },
-                  { opacity: 0, ...toDockTransform(rect, target, stageX) },
+                  { opacity: 0, ...toDockTransform(rect, target, currentStageX) },
                 ],
                 { duration: WIN_MIN_MS, easing: WIN_EASE, fill: 'forwards' },
               );
@@ -196,7 +221,7 @@ export function ToolWindow({
       el.style.transformOrigin = '0 0';
       const anim = el.animate(
         [
-          { opacity: 0.25, ...toDockTransform(rect, origin, stageX) },
+          { opacity: 0.25, ...toDockTransform(rect, origin, currentStageX) },
           { opacity: 1, transform: 'translate(0px, 0px) scale(1, 1)' },
         ],
         { duration: WIN_OPEN_MS, easing: WIN_EASE },

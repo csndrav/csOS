@@ -231,6 +231,8 @@ export function IdeaVaultTool({ lang = 'en', inactive }: { lang?: HomeLang; inac
 
   useEffect(() => ensureIdeaEngine(), []);
   useEffect(() => {
+    // Jangan paksa keyboard terbuka di layar sentuh saat animasi buka berjalan.
+    if (!window.matchMedia('(pointer: fine)').matches) return;
     const ta = inputRef.current;
     if (!ta) return;
     ta.focus({ preventScroll: true });
@@ -283,22 +285,20 @@ export function IdeaVaultTool({ lang = 'en', inactive }: { lang?: HomeLang; inac
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  useLayoutEffect(() => {
+  const syncInputHeight = useCallback(() => {
     const ta = inputRef.current;
     if (!ta) return;
+    if (!ta.value) {
+      ta.style.height = '';
+      return;
+    }
     ta.style.height = 'auto';
     ta.style.height = `${ta.scrollHeight}px`;
-  }, [text]);
-
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const keep = () => {
-      if (document.activeElement === inputRef.current) inputRef.current?.scrollIntoView({ block: 'nearest' });
-    };
-    vv.addEventListener('resize', keep);
-    return () => vv.removeEventListener('resize', keep);
   }, []);
+
+  useLayoutEffect(() => {
+    syncInputHeight();
+  }, [text, syncInputHeight]);
 
   const dismissSnack = useCallback(() => {
     if (snackTimerRef.current !== null) {
@@ -409,7 +409,7 @@ export function IdeaVaultTool({ lang = 'en', inactive }: { lang?: HomeLang; inac
       save(DRAFT_KEY, '');
       say(copy.saved);
     } else showSnack(copy.storageFail);
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   }
 
   async function convert() {
@@ -699,6 +699,7 @@ export function IdeaVaultTool({ lang = 'en', inactive }: { lang?: HomeLang; inac
             aria-describedby={counterVisible(text.length) ? 'iv-hint iv-counter' : 'iv-hint'}
             enterKeyHint="enter"
             onChange={(e) => updateText(e.target.value)}
+            onBlur={syncInputHeight}
             onKeyDown={(e) => {
               const fine = window.matchMedia('(pointer: fine)').matches;
               if (shouldSubmit({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode }, fine)) {
