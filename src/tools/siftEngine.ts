@@ -1,6 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { buildStoredZip, type ZipEntry } from './chop';
 import {
+  audioOutputFilename,
   buildVisualReport,
   buildVisualSummary,
   candidateIdFromHash,
@@ -9,8 +10,13 @@ import {
   COMPARISON_TTL_MS,
   computeAlbumFingerprint,
   detectImageExt,
+  displayDimensions,
+  evaluateAudioEvidence,
   explainFidelityChoice,
+  extractMp4AudioTrack,
   formatPhotoMemberName,
+  hdScope,
+  hdTier,
   imageMimeType,
   inspectMp4,
   isRateLimitMessage,
@@ -32,6 +38,7 @@ import {
   tikwmUrl,
   TIKWM_TIMEOUT_MS,
   validContentRange,
+  type SiftAudioFidelity,
   type SiftAvSync,
   type SiftCandidate,
   type SiftCandidateAlias,
@@ -41,6 +48,9 @@ import {
   type SiftFidelityInspection,
   type SiftFidelityReport,
   type SiftFrameIntegrity,
+  type SiftHdCandidateRow,
+  type SiftHdSelection,
+  type SiftHdSelectionStatus,
   type SiftHistoryMember,
   type SiftImageExt,
   type SiftIntegrityStatus,
@@ -63,6 +73,7 @@ export type SiftEngineStatus = 'loading' | 'ready' | 'failed';
 export interface DownloadResult {
   blob: Blob;
   filename: string;
+  extension?: string;
   withAudio: boolean;
   sha256: string;
   contentSha256: string;
@@ -76,6 +87,12 @@ export interface DownloadResult {
   selectedCandidateId?: string;
   recommendedCandidateId?: string;
   visualComparison?: SiftVisualComparisonSummary | null;
+  hdSelection?: SiftHdSelection | null;
+  audioFidelity?: SiftAudioFidelity | null;
+  sourceHistoryId?: number;
+  audioSource?: 'video' | 'provider';
+  audioTrack?: number | null;
+  hdStrict?: boolean;
   aliases?: SiftCandidateAlias[];
   avSync?: SiftAvSync;
   frameIntegrity?: SiftFrameIntegrity;
@@ -662,6 +679,7 @@ export async function downloadSourceFidelity(
     fidelityScanStatus: wv.scanStatus,
     originalStatus: 'not_checked',
     selectionMode: 'auto',
+    audioFidelity: evaluateAudioEvidence(winner),
     avSync: winner.avSync,
     frameIntegrity: { status: 'not_run' },
     timeline: winner.timeline,
@@ -893,6 +911,7 @@ export async function finalizeComparisonSelection(
     selectedCandidateId: chosen.candidate_id,
     recommendedCandidateId: handle.session.recommended_id,
     visualComparison,
+    audioFidelity: evaluateAudioEvidence(ins),
     aliases: chosen.aliases,
     avSync: ins.avSync,
     frameIntegrity: { status: 'not_run' },
@@ -900,6 +919,388 @@ export async function finalizeComparisonSelection(
     transfer: chosen.transfer,
     warnings: [...handle.session.warnings],
     fidelity,
+  };
+}
+
+/**
+ * Kebijakan Verified HD Basalt 2.0 (`hd_selection`, `policy_version: 2`):
+ * Mengukur dimensi tampilan (sisi terpendek >= 720p) dan kelengkapan audio tiap kandidat
+ * tanpa watermark, memeringkatkan memakai `hdTier`, lalu memverifikasi ulang SHA-256 MP4.
+ */
+export async function downloadVerifiedHd(
+  plan: SiftPlan,
+  onProgress: (loaded: number, total: number | null) => void,
+  signal: AbortSignal,
+  opts: SiftOptions,
+  lang: HomeLang = 'en',
+): Promise<DownloadResult> {
+  const strict = Boolean(opts.hdStrict);
+  const scope = hdScope({ quality: opts.quality, provider: 'tikwm' });
+  if (strict) {
+    throw new SiftFailure('E_HD_UNAVAILABLE', 'TikTokio HD is unavailable in the browser (TikWM only).');
+  }
+
+  const rawCandidates: SiftCandidate[] =
+    plan.candidates && plan.candidates.length > 0
+      ? plan.candidates
+      : [{ kind: plan.variant === 'mp4_hd' ? 'mp4_hd' : 'mp4_nowm', url: plan.media_url, size: plan.size }];
+  const watermarkFree = rawCandidates.filter((c) => c.kind === 'mp4_hd' || c.kind === 'mp4_nowm');
+  if (watermarkFree.length === 0) throw new SiftFailure('E_PROVIDER');
+
+  const resumeEnabled = opts.resume ?? true;
+  const rowsByHash = new Map<string, SiftHdCandidateRow>();
+  const urlSeen = new Map<string, SiftHdCandidateRow | null>();
+  const failures: { provider: string; variant: string; index: number; reason: string }[] = [];
+  const warnings: SiftWarning[] = [];
+  const addWarn = (w: SiftWarning) => {
+    if (!warnings.includes(w)) warnings.push(w);
+  };
+
+  interface Winner {
+    candidate: SiftCandidate;
+    bytes: Uint8Array<ArrayBuffer>;
+    inspection: SiftFidelityInspection;
+    evidence: SiftAudioFidelity;
+    transfer: SiftTransferStats;
+    level: number;
+    row: SiftHdCandidateRow;
+  }
+
+  let winner: Winner | null = null;
+  let attempts = 0;
+  let lastError: SiftFailure | null = null;
+
+  for (let i = 0; i < watermarkFree.length; i++) {
+    if (signal.aborted) throw aborted();
+    const cand = watermarkFree[i];
+    const alias: SiftCandidateAlias = { provider: 'tikwm', variant: cand.kind };
+    if (urlSeen.has(cand.url)) {
+      const prev = urlSeen.get(cand.url);
+      if (prev && !prev.aliases.some((a) => a.provider === alias.provider && a.variant === alias.variant)) {
+        prev.aliases.push(alias);
+      }
+      continue;
+    }
+    urlSeen.set(cand.url, null);
+    attempts += 1;
+    try {
+      const { chunks, size, transfer } = await fetchResumableStream(cand.url, MAX_BYTES, resumeEnabled, onProgress, signal);
+      const head = readHead(chunks, 32);
+      if (!looksLikeMedia(head, false)) throw new SiftFailure('E_IO');
+      const bytes = concatBytes(chunks, size);
+      const sha256 = await sha256Hex(bytes);
+      const existing = rowsByHash.get(sha256);
+      if (existing) {
+        existing.aliases.push(alias);
+        urlSeen.set(cand.url, existing);
+        continue;
+      }
+      const inspection = inspectMp4(bytes, sha256);
+      const evidence = evaluateAudioEvidence(inspection);
+      const dims = displayDimensions(inspection.video);
+      const isHd = Math.min(dims.width, dims.height) >= 720;
+      if (cand.kind === 'mp4_hd' && !isHd) addWarn('HD_LABEL_MISMATCH');
+      let level = hdTier(isHd, evidence.status, false);
+      if (inspection.video.scanStatus !== 'complete') level = Math.min(level, 1);
+      if (level < 0) throw new SiftFailure('E_AUDIO_UNAVAILABLE', evidence.status);
+
+      const row: SiftHdCandidateRow = {
+        provider: 'tikwm',
+        variant: cand.kind,
+        index: i,
+        sha256,
+        aliases: [alias],
+        audio_status: evidence.status,
+        width: dims.width,
+        height: dims.height,
+        fps: inspection.video.fps,
+      };
+      rowsByHash.set(sha256, row);
+      urlSeen.set(cand.url, row);
+
+      if (!winner || level > winner.level || (level === winner.level && compareFidelityInspections(inspection, winner.inspection) > 0)) {
+        winner = { candidate: cand, bytes, inspection, evidence, transfer, level, row };
+      }
+    } catch (err) {
+      if (signal.aborted || (err instanceof SiftFailure && err.code === 'E_CANCELLED')) throw aborted();
+      const failure = err instanceof SiftFailure ? err : new SiftFailure('E_QUALITY');
+      lastError = failure;
+      failures.push({
+        provider: 'tikwm',
+        variant: cand.kind,
+        index: i,
+        reason: failure.code === 'E_QUALITY' ? 'invalid' : failure.code,
+      });
+    }
+  }
+
+  if (!winner) {
+    if (failures.some((f) => f.reason === 'invalid' || f.reason === 'E_AUDIO_UNAVAILABLE')) {
+      throw new SiftFailure('E_AUDIO_UNAVAILABLE');
+    }
+    throw lastError ?? new SiftFailure('E_PROVIDER');
+  }
+  if (winner.level === 0 && failures.length > 0) {
+    throw new SiftFailure('E_AUDIO_UNAVAILABLE');
+  }
+
+  const dims = displayDimensions(winner.inspection.video);
+  const below = Math.min(dims.width, dims.height) < 720;
+  if (below) addWarn('HD_BELOW_TARGET');
+  if (winner.evidence.multiple_defaults) addWarn('AUDIO_MULTIPLE_DEFAULTS');
+  if (winner.level === 1) {
+    addWarn(winner.evidence.status === 'limited' ? 'AUDIO_SCAN_LIMITED' : 'HD_SCAN_LIMITED');
+  }
+  for (const w of winner.inspection.warnings) addWarn(w);
+  if (failures.length > 0) addWarn('FIDELITY_PARTIAL');
+
+  const status: SiftHdSelectionStatus =
+    winner.level === 0 ? 'no_audio' : below ? 'below_hd' : winner.level === 1 ? 'partial' : 'alternate_verified';
+
+  const blob = new Blob([winner.bytes], { type: 'video/mp4' });
+  const ok = await verifyBlobSha256(blob, winner.inspection.sha256);
+  if (!ok) throw new SiftFailure('E_INTEGRITY');
+
+  const allRows = Array.from(rowsByHash.values());
+  const fidelityRows: SiftCandidateRow[] = allRows.map((r) => ({
+    variant: r.variant,
+    status: r.sha256 === winner!.inspection.sha256 ? 'selected' : 'evaluated',
+    width: r.width,
+    height: r.height,
+    fps: r.fps,
+    codec: r.sha256 === winner!.inspection.sha256 ? winner!.inspection.video.codec : undefined,
+    scan: r.sha256 === winner!.inspection.sha256 ? winner!.inspection.video.scanStatus : undefined,
+  }));
+  for (const f of failures) {
+    fidelityRows.push({
+      variant: (f.variant === 'mp4_hd' || f.variant === 'mp4_wm' ? f.variant : 'mp4_nowm'),
+      status: 'excluded',
+      error: f.reason === 'invalid' ? 'E_QUALITY' : 'E_IO',
+    });
+  }
+
+  const hdSelection: SiftHdSelection = {
+    policy_version: 2,
+    strict,
+    status,
+    tiktokio_hd: scope,
+    selected_has_tiktokio_hd_alias: false,
+    site_reference_status: 'not_checked',
+    fallback_reason: scope,
+    candidates: allRows,
+    failures,
+    display_width: dims.width,
+    display_height: dims.height,
+  };
+
+  const reason =
+    lang === 'id'
+      ? `Sumber alternatif TikWM terukur (${attempts} diperiksa, ${allRows.length} unik).`
+      : `Measured TikWM alternate source (${attempts} checked, ${allRows.length} unique).`;
+
+  const fidelity: SiftFidelityReport = {
+    policy_version: 1,
+    scan_completed: winner.inspection.scanCompleted,
+    source_sha256: winner.inspection.sha256,
+    output_sha256: winner.inspection.sha256,
+    video: winner.inspection.video,
+    audio_streams: winner.inspection.audioStreams,
+    audio_status: winner.inspection.audioStatus,
+    container_duration_s: winner.inspection.containerDurationS,
+    selection_reason: reason,
+    candidates: fidelityRows,
+  };
+
+  return {
+    blob,
+    filename: plan.filename,
+    extension: 'mp4',
+    withAudio: false,
+    sha256: winner.inspection.sha256,
+    contentSha256: winner.inspection.sha256,
+    members: [{ name: plan.filename, role: 'video', bytes: winner.bytes.byteLength, sha256: winner.inspection.sha256 }],
+    selectedVariant: winner.candidate.kind,
+    qualityStatus: failures.length > 0 || winner.level <= 1 ? 'partial' : 'verified',
+    integrityStatus: 'source_verified',
+    fidelityScanStatus: winner.inspection.video.scanStatus,
+    originalStatus: 'not_checked',
+    selectionMode: 'auto',
+    hdStrict: strict,
+    hdSelection,
+    audioFidelity: winner.evidence,
+    aliases: winner.row.aliases,
+    avSync: winner.inspection.avSync,
+    frameIntegrity: { status: 'not_run' },
+    timeline: winner.inspection.timeline,
+    transfer: winner.transfer,
+    warnings,
+    fidelity,
+  };
+}
+
+/**
+ * Ekstrak trek audio asli secara lossless dari Blob MP4 lokal (0 permintaan jaringan).
+ * Memverifikasi SHA-256 MP4 sumber sebelum dan sesudah ekstraksi serta menghasilkan bukti `packet_identical`.
+ */
+export async function extractAudioFromBlob(
+  mp4Blob: Blob,
+  expectedMp4Sha256: string,
+  baseFilename: string,
+  opts: { format: 'audio' | 'mp3'; audioTrack?: number | null },
+  sourceHistoryId?: number,
+): Promise<DownloadResult> {
+  if (mp4Blob.size > MAX_BYTES) throw new SiftFailure('E_TOO_BIG');
+  const raw = new Uint8Array(await mp4Blob.arrayBuffer());
+  const beforeHash = await sha256Hex(raw);
+  if (expectedMp4Sha256 && beforeHash !== expectedMp4Sha256.toLowerCase()) {
+    throw new SiftFailure('E_INTEGRITY', 'Source MP4 changed since it was saved.');
+  }
+  const ins = inspectMp4(raw, beforeHash);
+  const srcEvidence = evaluateAudioEvidence(ins);
+  const extracted = await extractMp4AudioTrack(raw, opts.audioTrack);
+  if (opts.format === 'mp3' && extracted.codec !== 'mp3') {
+    throw new SiftFailure('E_AUDIO_FORMAT', 'Browser cannot transcode this codec to MP3. Choose Original audio.');
+  }
+  const afterHash = await sha256Hex(await mp4Blob.arrayBuffer());
+  if (afterHash !== beforeHash) {
+    throw new SiftFailure('E_INTEGRITY', 'Source MP4 changed during extraction.');
+  }
+
+  const outHash = await sha256Hex(extracted.bytes);
+  const filename = audioOutputFilename(baseFilename, extracted.ext, extracted.streamIndex);
+  const warnings: SiftWarning[] = [];
+  if (extracted.multipleDefaults) warnings.push('AUDIO_MULTIPLE_DEFAULTS');
+  if (srcEvidence.status === 'limited') warnings.push('AUDIO_SCAN_LIMITED');
+
+  const audioFidelity: SiftAudioFidelity = {
+    source: 'embedded',
+    operation: 'stream_copy',
+    status: 'packet_identical',
+    source_mp4_sha256: beforeHash,
+    source_status: srcEvidence.status,
+    streams: srcEvidence.streams,
+    input_stream_index: extracted.streamIndex,
+    multiple_defaults: extracted.multipleDefaults,
+    input_codec: extracted.codec,
+    output_codec: extracted.codec,
+    input_sample_rate_hz: extracted.sampleRateHz,
+    sample_rate_hz: extracted.sampleRateHz,
+    input_channels: extracted.channels,
+    channels: extracted.channels,
+    channel_layout: extracted.channelLayout,
+    bitrate_bps: extracted.bitrateBps,
+    duration_s: extracted.durationS,
+    packet_count: extracted.packetCount,
+    output_packet_count: extracted.packetCount,
+    source_packet_sha256: extracted.packetSha256,
+    output_packet_sha256: extracted.packetSha256,
+    sample_count: extracted.sampleCount,
+    output_sample_count: extracted.sampleCount,
+  };
+
+  return {
+    blob: new Blob([extracted.bytes], { type: extracted.mime }),
+    filename,
+    extension: extracted.ext,
+    withAudio: false,
+    sha256: outHash,
+    contentSha256: outHash,
+    members: [{ name: filename, role: 'audio', bytes: extracted.bytes.byteLength, sha256: outHash }],
+    selectedVariant: 'audio',
+    qualityStatus: 'verified',
+    integrityStatus: 'source_verified',
+    audioSource: 'video',
+    audioTrack: opts.audioTrack ?? null,
+    audioFidelity,
+    sourceHistoryId,
+    warnings,
+  };
+}
+
+/**
+ * Unduh audio asli (`format: 'audio'`) atau MP3 (`format: 'mp3'`) sesuai kebijakan Basalt 2.0.
+ * Untuk `audio_source: 'video'`, mengambil MP4 terlebih dahulu (termasuk kebijakan HD jika diminta),
+ * lalu mengekstrak trek audio lossless (`packet_identical`) ke `.m4a` di browser.
+ */
+export async function downloadOriginalAudio(
+  plan: SiftPlan,
+  onProgress: (loaded: number, total: number | null) => void,
+  signal: AbortSignal,
+  opts: SiftOptions,
+  lang: HomeLang = 'en',
+): Promise<DownloadResult> {
+  const source = plan.audio_source ?? (plan.format === 'audio' ? 'video' : 'provider');
+  if (source === 'provider') {
+    const fetched = await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal);
+    const head = readHead(fetched.chunks, 32);
+    if (!looksLikeMedia(head, true)) throw new SiftFailure('E_IO');
+    const bytes = concatBytes(fetched.chunks, fetched.size);
+    const isMp4 = head.length >= 8 && head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70;
+    const ext = isMp4 ? 'm4a' : 'mp3';
+    if (plan.format === 'mp3' && isMp4) {
+      throw new SiftFailure('E_AUDIO_FORMAT', 'Provider returned an M4A container instead of MP3.');
+    }
+    const filename = plan.format === 'audio' ? audioOutputFilename(plan.filename, ext) : plan.filename;
+    const hash = await sha256Hex(bytes);
+    const warnings: SiftWarning[] = ['AUDIO_PROVIDER_SEPARATE'];
+    const audioFidelity: SiftAudioFidelity = {
+      source: 'provider',
+      operation: 'direct_copy',
+      status: 'complete',
+      input_codec: isMp4 ? 'aac' : 'mp3',
+      output_codec: isMp4 ? 'aac' : 'mp3',
+    };
+    return {
+      blob: new Blob([bytes], { type: isMp4 ? 'audio/mp4' : 'audio/mpeg' }),
+      filename,
+      extension: ext,
+      withAudio: false,
+      sha256: hash,
+      contentSha256: hash,
+      members: [{ name: filename, role: 'audio', bytes: fetched.size, sha256: hash }],
+      selectedVariant: 'audio',
+      qualityStatus: 'verified',
+      integrityStatus: 'source_verified',
+      audioSource: 'provider',
+      audioTrack: null,
+      audioFidelity,
+      warnings,
+    };
+  }
+
+  // Sumber video tertanam: unduh MP4 (dengan kebijakan HD bila dipilih), lalu ekstrak lossless di memori.
+  let videoResult: DownloadResult;
+  if (opts.quality === 'hd') {
+    videoResult = await downloadVerifiedHd({ ...plan, format: 'mp4' }, onProgress, signal, opts, lang);
+  } else {
+    const fetched = await fetchResumableStream(plan.media_url, MAX_BYTES, opts.resume ?? true, onProgress, signal);
+    const head = readHead(fetched.chunks, 32);
+    if (!looksLikeMedia(head, false)) throw new SiftFailure('E_IO');
+    const bytes = concatBytes(fetched.chunks, fetched.size);
+    const hash = await sha256Hex(bytes);
+    videoResult = {
+      blob: new Blob([bytes], { type: 'video/mp4' }),
+      filename: plan.filename,
+      withAudio: false,
+      sha256: hash,
+      contentSha256: hash,
+      members: [],
+      transfer: fetched.transfer,
+    };
+  }
+
+  const extracted = await extractAudioFromBlob(
+    videoResult.blob,
+    videoResult.sha256,
+    plan.filename,
+    { format: plan.format === 'mp3' ? 'mp3' : 'audio', audioTrack: opts.audioTrack ?? plan.audio_track ?? null },
+  );
+  return {
+    ...extracted,
+    hdSelection: videoResult.hdSelection ?? null,
+    hdStrict: Boolean(opts.hdStrict),
+    transfer: videoResult.transfer,
+    warnings: Array.from(new Set([...(videoResult.warnings ?? []), ...(extracted.warnings ?? [])])),
   };
 }
 
@@ -913,7 +1314,7 @@ export async function downloadClip(
 ): Promise<DownloadResult> {
   if (plan.format === 'photo') return downloadAlbum(plan, onProgress, signal, selectedIndices);
 
-  const audio = plan.format === 'mp3';
+  const audio = plan.format === 'mp3' || plan.format === 'audio';
   const fetched = audio
     ? { ...(await fetchStream(plan.media_url, MAX_BYTES, onProgress, signal)), transfer: emptyTransfer(false) }
     : await fetchResumableStream(plan.media_url, MAX_BYTES, resumeEnabled, onProgress, signal);
@@ -924,6 +1325,7 @@ export async function downloadClip(
   return {
     blob: new Blob([bytes], { type: audio ? 'audio/mpeg' : 'video/mp4' }),
     filename: plan.filename,
+    extension: audio ? 'mp3' : 'mp4',
     withAudio: false,
     sha256: hash,
     contentSha256: hash,

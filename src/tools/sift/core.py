@@ -1,12 +1,14 @@
-"""Sift (Basalt 1.6.0) core for the browser.
+"""Sift (Basalt 2.0) core for the browser.
 
 Salinan ringan dari csndrav/sift (paket `tkdl`): validasi URL TikTok (video,
 foto, dan tautan pendek), parsing respons TikWM termasuk album foto, pemilihan varian
-dan kandidat Source Fidelity / manual & visual comparison tanpa watermark, seleksi foto
+dan kandidat Verified HD / Source Fidelity / manual & visual comparison tanpa watermark,
+ekstraksi audio asli (format logis `audio`, `audio_source`, `audio_track`), seleksi foto
 parsial, penamaan berkas, serta metadata pratinjau & deteksi duplikat. Jaringan (fetch
-TikWM + unduh CDN + resume Range/ETag) dan pratinjau visual A/B (canvas/video lokal)
-dikerjakan JavaScript karena Pyodide tidak punya soket; yang di sini hanya aturan murni,
-tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban berupa string JSON.
+TikWM + unduh CDN + resume Range/ETag), ekstraksi kontainer MP4 ke M4A, dan pratinjau
+visual A/B (canvas/video lokal) dikerjakan JavaScript karena Pyodide tidak punya soket;
+yang di sini hanya aturan murni, tanpa `requests`, SQLite, atau FFmpeg. Semua jawaban
+berupa string JSON.
 """
 
 import json
@@ -184,25 +186,139 @@ def _default_media_control():
     }
 
 
-def plan(url, payload, fmt, quality, naming, with_audio=False):
-    if fmt not in ("auto", "mp4", "mp3", "photo"):
+def _hd_scope(quality, hd_strict=False):
+    if quality == "wm":
+        return "filtered"
+    if quality != "hd":
+        return "out_of_scope"
+    return "out_of_scope"
+
+
+def _pending_hd(quality, hd_strict):
+    if quality != "hd":
+        return None
+    return {
+        "policy_version": 2,
+        "strict": bool(hd_strict),
+        "status": "pending",
+        "tiktokio_hd": _hd_scope(quality, hd_strict),
+        "site_reference_status": "not_checked",
+    }
+
+
+def _pending_audio(fmt, quality, audio_source):
+    if quality == "hd" or fmt in ("mp3", "audio"):
+        return {
+            "source": "provider" if audio_source == "provider" else "embedded",
+            "status": "pending",
+        }
+    return None
+
+
+def _clean_audio_track(audio_track):
+    if audio_track is None:
+        return None
+    if isinstance(audio_track, bool) or not isinstance(audio_track, int) or audio_track < 0:
+        raise SiftError("E_INPUT", "Indeks trek audio harus bilangan bulat nonnegatif.")
+    return audio_track
+
+
+def plan(url, payload, fmt, quality, naming, with_audio=False, audio_source="auto", audio_track=None, hd_strict=False):
+    if fmt not in ("auto", "mp4", "audio", "mp3", "photo"):
         raise SiftError("E_INPUT", "Format tidak dikenali.")
     if quality not in ("nowm", "hd", "wm", "source"):
         raise SiftError("E_INPUT", "Kualitas tidak dikenali.")
+    if audio_source not in ("auto", "provider", "video"):
+        raise SiftError("E_INPUT", "Sumber audio tidak dikenali.")
+    track = _clean_audio_track(audio_track)
+    strict = bool(hd_strict)
+    if strict and (quality != "hd" or fmt == "photo" or with_audio):
+        raise SiftError("E_INPUT", "HD Strict hanya berlaku untuk kualitas HD tanpa watermark atau opsi foto.")
+    if fmt not in ("audio", "mp3") and (audio_source != "auto" or track is not None):
+        raise SiftError("E_INPUT", "Pilihan sumber dan trek audio hanya berlaku untuk Audio asli atau MP3.")
+    if audio_source == "provider" and track is not None:
+        raise SiftError("E_INPUT", "Trek audio tidak berlaku untuk soundtrack provider.")
+
     meta = parse_tikwm(payload)
     audio_available = bool(meta["audio_url"])
     formats_available = (
-        ["mp4", "mp3"]
+        ["mp4", "audio", "mp3"]
         if meta["media_type"] == "video"
         else (["photo", "mp3"] if audio_available else ["photo"])
     )
     photo_count = len(meta["photos"])
     target = ("photo" if meta["media_type"] == "photo" else "mp4") if fmt == "auto" else fmt
 
-    if target == "mp3":
+    if meta["media_type"] == "photo":
+        if target == "audio":
+            raise SiftError("E_FORMAT", "Audio asli hanya tersedia untuk postingan video.")
+        if target == "mp3" and audio_source == "video":
+            raise SiftError("E_INPUT", "Sumber audio video tidak berlaku untuk album foto.")
+        if strict:
+            raise SiftError("E_INPUT", "HD Strict hanya berlaku untuk postingan video.")
+
+    if target in ("mp3", "audio"):
+        if target == "audio":
+            eff_source = "provider" if audio_source == "provider" else "video"
+        else:
+            # Di browser tidak ada FFmpeg untuk transcode AAC->MP3; mode auto memakai soundtrack provider.
+            eff_source = "video" if audio_source == "video" else "provider"
+
+        if eff_source == "video":
+            if quality == "source":
+                raise SiftError("E_INPUT", "Sumber audio video hanya mendukung kualitas Standard atau HD.")
+            if strict:
+                raise SiftError("E_HD_UNAVAILABLE", "TikTokio HD tidak tersedia di cakupan browser (TikWM saja).")
+            if quality == "hd":
+                candidates = fidelity_candidates(meta)
+                variant = pick(meta, hd=True, watermark=False)
+                quality_status = "pending"
+            else:
+                variant = pick(meta, hd=False, watermark=quality == "wm")
+                candidates = [variant] if variant else []
+                quality_status = "pending" if target == "audio" else "standard"
+            if not variant:
+                raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian video sumber audio ini.")
+            ext_pending = target == "audio"
+            return {
+                "canonical_url": url,
+                "video_id": meta["id"],
+                "provider": "tikwm",
+                "media_type": meta["media_type"],
+                "title": meta["title"],
+                "author": meta["author"],
+                "duration_s": meta["duration_s"],
+                "cover_url": meta["cover_url"],
+                "variant": variant["kind"],
+                "format": target,
+                "filename": f"{stem(meta, naming)}" if ext_pending else f"{stem(meta, naming)}.mp3",
+                "extension": None if ext_pending else "mp3",
+                "extension_pending": ext_pending,
+                "media_url": variant["url"],
+                "size": variant["size"],
+                "photos": [],
+                "audio_url": None,
+                "audio_source": "video",
+                "audio_track": track,
+                "with_audio": False,
+                "formats_available": formats_available,
+                "audio_available": audio_available,
+                "photo_count": photo_count,
+                "quality_requested": quality,
+                "quality_status": quality_status,
+                "integrity_status": "pending",
+                "fidelity_scan_status": "pending",
+                "original_status": "not_checked",
+                "candidates": candidates,
+                "hd_selection": _pending_hd(quality, strict),
+                "audio_fidelity": _pending_audio(target, quality, "video"),
+                **_default_media_control(),
+            }
+
         direct = meta["audio_url"]
         if not direct:
             raise SiftError("E_NO_AUDIO", "TikWM tidak menyediakan audio untuk postingan ini.")
+        ext_pending = target == "audio"
         return {
             "canonical_url": url,
             "video_id": meta["id"],
@@ -213,12 +329,16 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "duration_s": meta["duration_s"],
             "cover_url": meta["cover_url"],
             "variant": "audio",
-            "format": "mp3",
-            "filename": f"{stem(meta, naming)}.mp3",
+            "format": target,
+            "filename": f"{stem(meta, naming)}.mp3" if not ext_pending else f"{stem(meta, naming)}",
+            "extension": None if ext_pending else "mp3",
+            "extension_pending": ext_pending,
             "media_url": direct,
             "size": None,
             "photos": [],
             "audio_url": direct,
+            "audio_source": "provider",
+            "audio_track": None,
             "with_audio": False,
             "formats_available": formats_available,
             "audio_available": audio_available,
@@ -229,6 +349,8 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "fidelity_scan_status": "pending",
             "original_status": "not_checked",
             "candidates": [],
+            "hd_selection": None,
+            "audio_fidelity": _pending_audio(target, quality, "provider"),
             **_default_media_control(),
         }
 
@@ -252,6 +374,8 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "variant": "photo_album",
             "format": "photo",
             "filename": f"{stem(meta, naming)}.zip",
+            "extension": "zip",
+            "extension_pending": False,
             "media_url": meta["photos"][0]["url"],
             "size": None,
             "photos": meta["photos"],
@@ -268,23 +392,33 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
             "fidelity_scan_status": "pending",
             "original_status": "not_checked",
             "candidates": [],
+            "hd_selection": None,
+            "audio_fidelity": None,
             **_default_media_control(),
         }
 
     if meta["media_type"] == "photo":
         raise SiftError("E_FORMAT", "Postingan ini adalah album foto. Pilih Auto atau Foto.")
+    if strict:
+        raise SiftError("E_HD_UNAVAILABLE", "TikTokio HD tidak tersedia di cakupan browser (TikWM saja).")
     if quality == "source":
         candidates = fidelity_candidates(meta)
         if not candidates:
             raise SiftError("E_QUALITY", "TikWM tidak menyediakan kandidat MP4 tanpa watermark.")
         variant = candidates[0]
         quality_status = "pending"
+    elif quality == "hd":
+        candidates = fidelity_candidates(meta)
+        if not candidates:
+            raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian HD tanpa watermark.")
+        variant = candidates[0]
+        quality_status = "pending"
     else:
-        variant = pick(meta, hd=quality == "hd", watermark=quality == "wm")
+        variant = pick(meta, hd=False, watermark=quality == "wm")
         if not variant:
             raise SiftError("E_PROVIDER", "TikWM tidak memiliki varian ini. Coba pilihan lain.")
         candidates = [variant]
-        quality_status = "pending" if quality == "hd" else "standard"
+        quality_status = "standard"
     return {
         "canonical_url": url,
         "video_id": meta["id"],
@@ -297,6 +431,8 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
         "variant": variant["kind"],
         "format": "mp4",
         "filename": f"{stem(meta, naming)}.mp4",
+        "extension": "mp4",
+        "extension_pending": False,
         "media_url": variant["url"],
         "size": variant["size"],
         "photos": [],
@@ -311,6 +447,8 @@ def plan(url, payload, fmt, quality, naming, with_audio=False):
         "fidelity_scan_status": "pending",
         "original_status": "not_checked",
         "candidates": candidates,
+        "hd_selection": _pending_hd(quality, strict),
+        "audio_fidelity": _pending_audio("mp4", quality, "auto"),
         **_default_media_control(),
     }
 
@@ -332,13 +470,23 @@ def canonical_json(value):
     return _reply(run)
 
 
-def plan_json(url, payload_text, fmt, quality, naming, with_audio=False):
+def plan_json(url, payload_text, fmt, quality, naming, with_audio=False, audio_source="auto", audio_track=None, hd_strict=False):
     def run():
         try:
             payload = json.loads(payload_text)
         except ValueError as e:
             raise SiftError("E_PROVIDER", "JSON TikWM tidak valid.") from e
-        return plan(url, payload, fmt, quality, naming, with_audio=with_audio)
+        return plan(
+            url,
+            payload,
+            fmt,
+            quality,
+            naming,
+            with_audio=with_audio,
+            audio_source=audio_source or "auto",
+            audio_track=audio_track,
+            hd_strict=bool(hd_strict),
+        )
 
     return _reply(run)
 

@@ -189,14 +189,14 @@ export const projects: readonly Project[] = [
     domain: 'Media Tool',
     outcomeTitle: 'Preview, pick photos, save, and track public TikTok posts.',
     summary:
-      'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries, compares and ranks watermark-free MP4 candidates (Source Fidelity, manual selection, and side-by-side A/B visual frame & motion preview with offset, zoom, and resumable Range/ETag transfers), detects duplicates with SHA-256 and album fingerprints, and saves MP4, photos, or MP3 with local history metadata.',
-    highlights: ['A/B visual and motion compare', 'Source fidelity and SHA-256'],
+      'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries, enforces verified HD selection with measured resolution and audio evidence, extracts embedded original audio losslessly to M4A with packet SHA-256 verification (or directly from local MP4 history), compares watermark-free MP4 candidates side-by-side, detects duplicates with SHA-256 and album fingerprints, and keeps local history metadata.',
+    highlights: ['Verified HD and lossless audio', 'A/B visual and source fidelity'],
     architectureNote:
-      'Link validation, response parsing, selection rules, candidate planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure MP4 container/timeline/AV inspection, photo verification, in-browser A/B canvas frame and synchronized video motion preview, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
+      'Link validation, response parsing, selection rules, HD/audio policy planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure ISO BMFF inspection and lossless M4A stream copy, photo verification, in-browser A/B canvas frame and synchronized video motion preview, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
     previewImage: null,
     repo: 'csndrav/sift',
     branch: 'main',
-    version: 'Basalt 1.6.0',
+    version: 'Basalt 2.0',
     language: 'Python 3.11+',
     format: 'CLI + Web Tool',
     demoUrl: null,

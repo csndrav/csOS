@@ -3,6 +3,8 @@ import { Icon } from '../components/ui/Icon';
 import type { HomeLang } from '../lib/homeCopy';
 import { formatBytes } from './chop';
 import {
+  audioSourceLabel,
+  audioStatusLabel,
   avSyncLabel,
   buildVisualReport,
   DEFAULTS,
@@ -14,6 +16,8 @@ import {
   formatShortHash,
   formatTransferSummary,
   GALLERY_TTL_MS,
+  hdFallbackReasonLabel,
+  hdStatusLabel,
   matchesHistoryEntry,
   MAX_HISTORY,
   nextKeepFilename,
@@ -27,6 +31,9 @@ import {
   visualCandidateLabel,
   visualHdStatusLabel,
   writeHistory,
+  type SiftAudioFidelity,
+  type SiftAudioSource,
+  type SiftAudioStreamEvidence,
   type SiftAvSync,
   type SiftCandidateAlias,
   type SiftDownloadStatus,
@@ -35,6 +42,7 @@ import {
   type SiftFidelityReport,
   type SiftFormatFilter,
   type SiftFrameIntegrity,
+  type SiftHdSelection,
   type SiftHistoryEntry,
   type SiftIntegrityStatus,
   type SiftNaming,
@@ -51,8 +59,11 @@ import {
 import {
   buildComparisonSession,
   downloadClip,
+  downloadOriginalAudio,
   downloadSourceFidelity,
+  downloadVerifiedHd,
   ensureSiftEngine,
+  extractAudioFromBlob,
   finalizeComparisonSelection,
   resolveClip,
   retrySiftEngine,
@@ -60,6 +71,7 @@ import {
   subscribeSiftEngine,
   verifyBlobSha256,
   type ComparisonSessionHandle,
+  type DownloadResult,
 } from './siftEngine';
 import { SiftVisualCompare } from './SiftVisualCompare';
 import { useReportWorkerStatus } from './workerStatusBus';
@@ -72,6 +84,7 @@ interface SavedItem {
   plan: SiftPlan;
   blob: Blob;
   filename: string;
+  extension?: string;
   sha256: string;
   contentSha256: string;
   status: SiftDownloadStatus;
@@ -83,6 +96,9 @@ interface SavedItem {
   selectedCandidateId?: string;
   recommendedCandidateId?: string;
   visualComparison?: SiftVisualComparisonSummary | null;
+  hdSelection?: SiftHdSelection | null;
+  audioFidelity?: SiftAudioFidelity | null;
+  sourceHistoryId?: number;
   aliases?: SiftCandidateAlias[];
   avSync?: SiftAvSync;
   frameIntegrity?: SiftFrameIntegrity;
@@ -123,6 +139,7 @@ const COPY = {
     formats: [
       { id: 'auto', label: 'Auto' },
       { id: 'mp4', label: 'MP4' },
+      { id: 'audio', label: 'Audio' },
       { id: 'mp3', label: 'MP3' },
       { id: 'photo', label: 'Photos' },
     ],
@@ -133,6 +150,21 @@ const COPY = {
       { id: 'source', label: 'Source' },
       { id: 'wm', label: 'WM' },
     ],
+    audioQualities: [
+      { id: 'nowm', label: 'Standard' },
+      { id: 'hd', label: 'HD' },
+    ],
+    hdStrict: 'Require TikTokio HD',
+    hdStrictHint: 'Stops with E_HD_UNAVAILABLE in the browser (TikWM only).',
+    audioSource: 'Audio source',
+    audioSources: [
+      { id: 'auto', label: 'Auto' },
+      { id: 'video', label: 'Video' },
+      { id: 'provider', label: 'Provider' },
+    ],
+    audioTrack: 'Track index',
+    audioTrackPlaceholder: 'Default',
+    audioExtPending: 'Container extension determined after inspection.',
     includeAudio: 'Include audio',
     withAudioMeta: '+ audio',
     moreOptions: 'More options',
@@ -147,7 +179,7 @@ const COPY = {
       { id: 'reuse', label: 'Reuse' },
       { id: 'keep', label: 'Keep' },
     ],
-    save: { auto: 'Save', mp4: 'Save video', mp3: 'Save audio', photo: 'Save photos' },
+    save: { auto: 'Save', mp4: 'Save video', audio: 'Save audio', mp3: 'Save MP3', photo: 'Save photos' },
     saveSelected: (n: number) => (n === 0 ? 'Select photos' : n === 1 ? 'Save 1 photo' : `Save ${n} photos`),
     preview: 'Preview',
     previewing: 'Loading…',
@@ -166,6 +198,17 @@ const COPY = {
     sourceVerified: 'Source Verified',
     integrityFailed: 'Integrity failed',
     qualityDetails: 'Quality details',
+    hdDetailsLabel: 'HD policy',
+    audioDetailsLabel: 'Audio fidelity',
+    extractAudio: 'Extract audio',
+    extractFormat: 'Audio format',
+    extractTrack: 'Audio track',
+    extractDefault: 'Default track',
+    extractSave: 'Save audio',
+    extracting: 'Inspecting local MP4…',
+    extractDone: (name: string) => `Saved ${name}`,
+    sourceMp4Btn: (id: number) => `Source MP4 #${id}`,
+    fromHistoryNote: (id: number) => `From MP4 #${id}`,
     sourceReused: 'SOURCE_REUSED',
     sourceReusedNote: 'SOURCE_REUSED · Verified copy reused without re-downloading.',
     candidatesChecked: (n: number) => `Candidates: ${n}`,
@@ -196,13 +239,14 @@ const COPY = {
     downloadAgain: 'Download again',
     reuse: 'Reuse',
     coverAlt: (name: string) => `Cover of ${name}`,
-    note: 'Original audio · metadata saved locally',
+    note: 'Lossless stream copy · metadata saved locally',
     untitled: 'Untitled post',
     searchPlaceholder: 'Search title, author, ID…',
     filterAria: 'Filter history format',
     filters: [
       { id: 'all', label: 'All' },
       { id: 'mp4', label: 'MP4' },
+      { id: 'audio', label: 'Audio' },
       { id: 'mp3', label: 'MP3' },
       { id: 'photo', label: 'Photos' },
     ],
@@ -236,6 +280,7 @@ const COPY = {
     formats: [
       { id: 'auto', label: 'Otomatis' },
       { id: 'mp4', label: 'MP4' },
+      { id: 'audio', label: 'Audio' },
       { id: 'mp3', label: 'MP3' },
       { id: 'photo', label: 'Foto' },
     ],
@@ -246,6 +291,21 @@ const COPY = {
       { id: 'source', label: 'Source' },
       { id: 'wm', label: 'WM' },
     ],
+    audioQualities: [
+      { id: 'nowm', label: 'Standar' },
+      { id: 'hd', label: 'HD' },
+    ],
+    hdStrict: 'Wajib TikTokio HD',
+    hdStrictHint: 'Menghentikan proses dengan E_HD_UNAVAILABLE di browser (TikWM saja).',
+    audioSource: 'Sumber audio',
+    audioSources: [
+      { id: 'auto', label: 'Otomatis' },
+      { id: 'video', label: 'Video' },
+      { id: 'provider', label: 'Provider' },
+    ],
+    audioTrack: 'Indeks trek',
+    audioTrackPlaceholder: 'Default',
+    audioExtPending: 'Ekstensi kontainer ditentukan setelah inspeksi.',
     includeAudio: 'Sertakan audio',
     withAudioMeta: '+ audio',
     moreOptions: 'Opsi lain',
@@ -260,7 +320,7 @@ const COPY = {
       { id: 'reuse', label: 'Ulang' },
       { id: 'keep', label: 'Baru' },
     ],
-    save: { auto: 'Simpan', mp4: 'Simpan video', mp3: 'Simpan audio', photo: 'Simpan foto' },
+    save: { auto: 'Simpan', mp4: 'Simpan video', audio: 'Simpan audio', mp3: 'Simpan MP3', photo: 'Simpan foto' },
     saveSelected: (n: number) => (n === 0 ? 'Pilih foto' : n === 1 ? 'Simpan 1 foto' : `Simpan ${n} foto`),
     preview: 'Pratinjau',
     previewing: 'Memuat…',
@@ -279,6 +339,17 @@ const COPY = {
     sourceVerified: 'Source Verified',
     integrityFailed: 'Integritas gagal',
     qualityDetails: 'Detail kualitas',
+    hdDetailsLabel: 'Kebijakan HD',
+    audioDetailsLabel: 'Fidelitas audio',
+    extractAudio: 'Ekstrak audio',
+    extractFormat: 'Format audio',
+    extractTrack: 'Trek audio',
+    extractDefault: 'Trek default',
+    extractSave: 'Simpan audio',
+    extracting: 'Memeriksa MP4 lokal…',
+    extractDone: (name: string) => `Tersimpan ${name}`,
+    sourceMp4Btn: (id: number) => `MP4 sumber #${id}`,
+    fromHistoryNote: (id: number) => `Dari MP4 #${id}`,
     sourceReused: 'SOURCE_REUSED',
     sourceReusedNote: 'SOURCE_REUSED · Salinan terverifikasi dipakai ulang tanpa unduh ulang.',
     candidatesChecked: (n: number) => `Kandidat: ${n}`,
@@ -309,13 +380,14 @@ const COPY = {
     downloadAgain: 'Unduh ulang',
     reuse: 'Pakai ulang',
     coverAlt: (name: string) => `Sampul ${name}`,
-    note: 'Audio asli · metadata tersimpan lokal',
+    note: 'Salin trek lossless · metadata tersimpan lokal',
     untitled: 'Postingan tanpa judul',
     searchPlaceholder: 'Cari judul, kreator, ID…',
     filterAria: 'Filter format riwayat',
     filters: [
       { id: 'all', label: 'Semua' },
       { id: 'mp4', label: 'MP4' },
+      { id: 'audio', label: 'Audio' },
       { id: 'mp3', label: 'MP3' },
       { id: 'photo', label: 'Foto' },
     ],
@@ -348,6 +420,153 @@ function nextHistoryId(entries: readonly SiftHistoryEntry[]): number {
   let max = 0;
   for (const e of entries) if (e.id > max) max = e.id;
   return max + 1;
+}
+
+function HdAudioMeta({
+  hd,
+  audio,
+  extension,
+  sourceHistoryId,
+  lang,
+}: {
+  hd?: SiftHdSelection | null;
+  audio?: SiftAudioFidelity | null;
+  extension?: string | null;
+  sourceHistoryId?: number;
+  lang: HomeLang;
+}) {
+  const copy = COPY[lang];
+  if (!hd && !audio && !sourceHistoryId) return null;
+  const hdLine = hd
+    ? [
+        `${copy.hdDetailsLabel}: ${hdStatusLabel(hd.status, lang)}`,
+        hd.fallback_reason ? hdFallbackReasonLabel(hd.fallback_reason, lang) : '',
+        hd.display_width && hd.display_height ? `${hd.display_width}×${hd.display_height}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const audioLine = audio
+    ? [
+        audioSourceLabel(audio.source, lang),
+        audio.input_stream_index !== undefined && audio.input_stream_index !== null
+          ? `#${audio.input_stream_index}`
+          : '',
+        audio.output_codec ? audio.output_codec.toUpperCase() : '',
+        audio.channels ? `${audio.channels} ch` : '',
+        audio.sample_rate_hz ? `${Math.round(audio.sample_rate_hz / 100) / 10} kHz` : '',
+        audio.bitrate_bps ? `${Math.round(audio.bitrate_bps / 1000)} kbps` : '',
+        audioStatusLabel(audio.status, lang),
+        extension ? extension.toUpperCase() : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  return (
+    <>
+      {hdLine && <span className="sift-mono">{hdLine}</span>}
+      {audioLine && <span className="sift-mono">{audioLine}</span>}
+      {sourceHistoryId && <span className="sift-mono">{copy.fromHistoryNote(sourceHistoryId)}</span>}
+    </>
+  );
+}
+
+function ExtractAudioPanel({
+  streams,
+  lang,
+  disabled,
+  onExtract,
+}: {
+  streams: readonly SiftAudioStreamEvidence[];
+  lang: HomeLang;
+  disabled: boolean;
+  onExtract: (fmt: 'audio' | 'mp3', track: number | null) => Promise<{ ok: boolean; text: string }>;
+}) {
+  const copy = COPY[lang];
+  const [fmt, setFmt] = useState<'audio' | 'mp3'>('audio');
+  const [track, setTrack] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const run = async () => {
+    if (busy || disabled) return;
+    setBusy(true);
+    setNote({ ok: true, text: copy.extracting });
+    const parsed = track.trim() === '' ? null : Number(track);
+    if (parsed !== null && (!Number.isInteger(parsed) || parsed < 0)) {
+      setNote({ ok: false, text: siftErrorMessage('E_INPUT', lang) });
+      setBusy(false);
+      return;
+    }
+    const res = await onExtract(fmt, parsed);
+    setNote(res);
+    setBusy(false);
+  };
+
+  return (
+    <details className="sift-fidelity-details sift-extract">
+      <summary>{copy.extractAudio}</summary>
+      <div className="sift-fidelity-body">
+        <div className="sift-extract-row">
+          <select
+            className="sift-visual-select is-compact"
+            aria-label={copy.extractFormat}
+            value={fmt}
+            disabled={busy || disabled}
+            onChange={(e) => setFmt(e.target.value === 'mp3' ? 'mp3' : 'audio')}
+          >
+            <option value="audio">{lang === 'id' ? 'Audio asli' : 'Original audio'}</option>
+            <option value="mp3">MP3</option>
+          </select>
+          {streams.length > 0 ? (
+            <select
+              className="sift-visual-select"
+              aria-label={copy.extractTrack}
+              value={track}
+              disabled={busy || disabled}
+              onChange={(e) => setTrack(e.target.value)}
+            >
+              <option value="">{copy.extractDefault}</option>
+              {streams.map((s) => (
+                <option key={s.stream_index} value={String(s.stream_index)}>
+                  {[
+                    `#${s.stream_index}`,
+                    s.codec?.toUpperCase(),
+                    s.language,
+                    s.sample_rate_hz ? `${s.sample_rate_hz} Hz` : '',
+                    s.channels ? `${s.channels} ch` : '',
+                    s.duration_s !== null ? `${s.duration_s.toFixed(1)}s` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="number"
+              min={0}
+              step={1}
+              className="chop-text sift-track-input"
+              aria-label={copy.extractTrack}
+              placeholder={copy.audioTrackPlaceholder}
+              value={track}
+              disabled={busy || disabled}
+              onChange={(e) => setTrack(e.target.value)}
+            />
+          )}
+          <button type="button" className="chop-save sift-mini-btn" disabled={busy || disabled} onClick={() => void run()}>
+            {copy.extractSave}
+          </button>
+        </div>
+        {note && (
+          <span className={`sift-mono${note.ok ? '' : ' sift-fidelity-warn'}`} role="status">
+            {note.text}
+          </span>
+        )}
+      </div>
+    </details>
+  );
 }
 
 const nowMs = () => Date.now();
@@ -482,16 +701,20 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       }
 
       const isSourceMode = plan.format === 'mp4' && activeOpts.quality === 'source';
+      const isHdMode = plan.format === 'mp4' && activeOpts.quality === 'hd';
+      const isAudioMode = plan.format === 'audio' || plan.format === 'mp3';
 
-      if (activeOpts.duplicate !== 'keep') {
+      if (activeOpts.duplicate !== 'keep' && !activeOpts.hdStrict) {
         const existing = findReusableSessionItem(plan.video_id, plan.media_type, activeOpts, chosenIndices);
         if (existing) {
           const verified = await verifyBlobSha256(existing.blob, existing.sha256);
           if (verified) {
             triggerDownload(existing.blob, existing.filename);
-            const reuseWarnings: SiftWarning[] = isSourceMode
-              ? Array.from(new Set([...(existing.warnings ?? []), 'SOURCE_REUSED' as const]))
-              : [...(existing.warnings ?? [])];
+            const extra: SiftWarning[] = [];
+            if (isSourceMode) extra.push('SOURCE_REUSED');
+            if (isHdMode) extra.push('HD_REUSED_SNAPSHOT');
+            if (isAudioMode) extra.push('AUDIO_REUSED_SNAPSHOT');
+            const reuseWarnings: SiftWarning[] = Array.from(new Set([...(existing.warnings ?? []), ...extra]));
             setItems((prev) =>
               [
                 { ...existing, id: ++seq.current, status: 'reused' as const, warnings: reuseWarnings },
@@ -500,7 +723,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             );
             return;
           }
-          if (isSourceMode) {
+          if (isSourceMode || isHdMode) {
             persistHistory(
               history.map((h) => (h.id === existing.historyId ? { ...h, integrity_status: 'failed' as const } : h)),
             );
@@ -510,7 +733,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
 
       setPhase('download');
       setProgress({ loaded: 0, total: plan.size });
-      const result = isSourceMode
+      const result: DownloadResult = isSourceMode
         ? await downloadSourceFidelity(
             plan,
             (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
@@ -518,13 +741,29 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             lang,
             activeOpts.resume ?? true,
           )
-        : await downloadClip(
-            plan,
-            (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
-            ctl.signal,
-            chosenIndices,
-            activeOpts.resume ?? true,
-          );
+        : isHdMode
+          ? await downloadVerifiedHd(
+              plan,
+              (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+              ctl.signal,
+              activeOpts,
+              lang,
+            )
+          : isAudioMode
+            ? await downloadOriginalAudio(
+                plan,
+                (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+                ctl.signal,
+                activeOpts,
+                lang,
+              )
+            : await downloadClip(
+                plan,
+                (loaded, total) => setProgress({ loaded, total: total ?? plan.size }),
+                ctl.signal,
+                chosenIndices,
+                activeOpts.resume ?? true,
+              );
 
       if (activeOpts.duplicate === 'auto') {
         const match = items.find(
@@ -534,13 +773,15 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
             it.plan.format === plan.format &&
             it.plan.with_audio === plan.with_audio &&
             (plan.format !== 'photo' || sameSelection(it.selectedPhotos, chosenIndices)) &&
-            (!isSourceMode || it.integrityStatus === 'source_verified'),
+            ((!isSourceMode && !isHdMode) || it.integrityStatus === 'source_verified'),
         );
         if (match) {
           triggerDownload(match.blob, match.filename);
-          const reuseWarnings: SiftWarning[] = isSourceMode
-            ? Array.from(new Set([...(match.warnings ?? []), 'SOURCE_REUSED' as const]))
-            : [...(match.warnings ?? [])];
+          const extra: SiftWarning[] = [];
+          if (isSourceMode) extra.push('SOURCE_REUSED');
+          if (isHdMode) extra.push('HD_REUSED_SNAPSHOT');
+          if (isAudioMode) extra.push('AUDIO_REUSED_SNAPSHOT');
+          const reuseWarnings: SiftWarning[] = Array.from(new Set([...(match.warnings ?? []), ...extra]));
           setItems((prev) =>
             [
               { ...match, id: ++seq.current, status: 'reused' as const, warnings: reuseWarnings },
@@ -564,13 +805,18 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const recordSavedResult = (
     plan: SiftPlan,
     activeOpts: SiftOptions,
-    result: Awaited<ReturnType<typeof downloadClip>>,
+    result: DownloadResult,
     chosenIndices?: number[],
   ) => {
     const takenNames = [...history.map((h) => h.filename), ...items.map((it) => it.filename)];
     const filename = activeOpts.duplicate === 'keep' ? nextKeepFilename(result.filename, takenNames) : result.filename;
     const historyId = nextHistoryId(history);
-    const effectivePlan: SiftPlan = result.selectedVariant ? { ...plan, variant: result.selectedVariant } : plan;
+    const effectivePlan: SiftPlan = {
+      ...plan,
+      ...(result.selectedVariant ? { variant: result.selectedVariant } : {}),
+      ...(result.extension ? { extension: result.extension, extension_pending: false } : {}),
+      ...(result.audioSource ? { audio_source: result.audioSource } : {}),
+    };
     const entry: SiftHistoryEntry = {
       id: historyId,
       media_id: effectivePlan.video_id,
@@ -579,6 +825,11 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       author: effectivePlan.author,
       media_type: effectivePlan.media_type,
       format: effectivePlan.format,
+      ...(result.extension ? { extension: result.extension } : {}),
+      ...(result.sourceHistoryId ? { source_history_id: result.sourceHistoryId } : {}),
+      ...(result.audioSource ? { audio_source: result.audioSource } : {}),
+      ...(result.audioTrack !== undefined && result.audioTrack !== null ? { audio_track: result.audioTrack } : {}),
+      ...(result.hdStrict !== undefined ? { hd_strict: result.hdStrict } : {}),
       variant: effectivePlan.variant,
       filename,
       bytes: result.blob.size,
@@ -597,6 +848,8 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       ...(result.selectedCandidateId ? { selected_candidate_id: result.selectedCandidateId } : {}),
       ...(result.recommendedCandidateId ? { recommended_candidate_id: result.recommendedCandidateId } : {}),
       ...(result.visualComparison ? { visual_comparison: result.visualComparison } : {}),
+      ...(result.hdSelection ? { hd_selection: result.hdSelection } : {}),
+      ...(result.audioFidelity ? { audio_fidelity: result.audioFidelity } : {}),
       ...(result.aliases && result.aliases.length > 0 ? { aliases: result.aliases } : {}),
       ...(result.avSync ? { av_sync: result.avSync } : {}),
       ...(result.frameIntegrity ? { frame_integrity: result.frameIntegrity } : {}),
@@ -620,6 +873,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           plan: effectivePlan,
           blob: result.blob,
           filename,
+          extension: result.extension,
           sha256: result.sha256,
           contentSha256: result.contentSha256,
           status: 'downloaded' as const,
@@ -631,6 +885,9 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
           selectedCandidateId: result.selectedCandidateId,
           recommendedCandidateId: result.recommendedCandidateId,
           visualComparison: result.visualComparison,
+          hdSelection: result.hdSelection,
+          audioFidelity: result.audioFidelity,
+          sourceHistoryId: result.sourceHistoryId,
           aliases: result.aliases,
           avSync: result.avSync,
           frameIntegrity: result.frameIntegrity,
@@ -644,9 +901,47 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     );
   };
 
+  const extractFromLocalMp4 = async (
+    live: SavedItem,
+    fmt: 'audio' | 'mp3',
+    audioTrack: number | null,
+  ): Promise<{ ok: boolean; text: string }> => {
+    try {
+      const result = await extractAudioFromBlob(
+        live.blob,
+        live.sha256,
+        live.filename,
+        { format: fmt, audioTrack },
+        live.historyId,
+      );
+      const syntheticPlan: SiftPlan = {
+        ...live.plan,
+        format: fmt,
+        variant: 'audio',
+        audio_source: 'video',
+        audio_track: audioTrack,
+        extension: result.extension,
+        extension_pending: false,
+      };
+      const syntheticOpts: SiftOptions = {
+        ...live.opts,
+        format: fmt,
+        audioSource: 'video',
+        audioTrack,
+        hdStrict: false,
+        duplicate: opts.duplicate,
+      };
+      recordSavedResult(syntheticPlan, syntheticOpts, result);
+      return { ok: true, text: copy.extractDone(result.filename) };
+    } catch (err) {
+      const code = err instanceof SiftFailure ? err.code : 'E_AUDIO_UNAVAILABLE';
+      return { ok: false, text: siftErrorMessage(code, lang) };
+    }
+  };
+
   const runCompare = async () => {
     if (!canRun) return;
-    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source' };
+    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source', hdStrict: false };
     const ctl = new AbortController();
     abortRef.current = ctl;
     setError(null);
@@ -683,7 +978,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const publishComparison = async (overrideId?: string) => {
     const targetId = overrideId ?? chosenCandidate;
     if (!comparison || !targetId || running) return;
-    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source' };
+    const compareOpts: SiftOptions = { ...opts, format: 'mp4', quality: 'source', hdStrict: false };
     setVisualOpen(false);
     try {
       const result = await finalizeComparisonSelection(comparison.handle, targetId, lang);
@@ -729,6 +1024,9 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       withAudio: entry.with_audio,
       duplicate: 'auto',
       resume: opts.resume ?? true,
+      hdStrict: Boolean(entry.hd_strict),
+      audioSource: entry.audio_source ?? 'auto',
+      audioTrack: entry.audio_track ?? null,
     });
     setPreview(null);
     setVisualOpen(false);
@@ -739,10 +1037,23 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     setView('download');
   };
 
-  const setQuality = (quality: SiftQuality) => setOpts((o) => ({ ...o, quality }));
+  const setQuality = (quality: SiftQuality) =>
+    setOpts((o) => ({ ...o, quality, hdStrict: quality === 'hd' ? o.hdStrict : false }));
+  const setAudioSource = (audioSource: SiftAudioSource) =>
+    setOpts((o) => ({ ...o, audioSource, audioTrack: audioSource === 'provider' ? null : o.audioTrack }));
   const setNaming = (naming: SiftNaming) => setOpts((o) => ({ ...o, naming }));
   const setDuplicate = (duplicate: SiftDuplicatePolicy) => setOpts((o) => ({ ...o, duplicate }));
   const showQuality = opts.format === 'auto' || opts.format === 'mp4';
+  const showAudioControls = opts.format === 'audio' || opts.format === 'mp3';
+  const showAudioQuality =
+    opts.format === 'audio'
+      ? (opts.audioSource ?? 'auto') !== 'provider'
+      : opts.format === 'mp3' && opts.audioSource === 'video';
+  const showAudioTrack =
+    opts.format === 'audio'
+      ? (opts.audioSource ?? 'auto') !== 'provider'
+      : opts.format === 'mp3' && opts.audioSource === 'video';
+  const showHdStrict = (showQuality || showAudioQuality) && opts.quality === 'hd';
   const showAudioOption = opts.format === 'photo';
   const pct = progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
   const actionLabel =
@@ -849,7 +1160,33 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                         type="button"
                         disabled={running}
                         aria-pressed={opts.format === f.id}
-                        onClick={() => setOpts((o) => ({ ...o, format: f.id }))}
+                        onClick={() =>
+                          setOpts((o) => {
+                            if (f.id === 'audio') {
+                              return {
+                                ...o,
+                                format: f.id,
+                                quality: o.quality === 'nowm' || o.quality === 'hd' ? o.quality : 'hd',
+                                hdStrict: o.quality === 'hd' ? o.hdStrict : false,
+                              };
+                            }
+                            if (f.id === 'mp3') {
+                              return {
+                                ...o,
+                                format: f.id,
+                                quality: o.quality === 'hd' ? 'hd' : 'nowm',
+                                hdStrict: false,
+                              };
+                            }
+                            return {
+                              ...o,
+                              format: f.id,
+                              audioSource: 'auto',
+                              audioTrack: null,
+                              hdStrict: f.id === 'photo' ? false : o.hdStrict,
+                            };
+                          })
+                        }
                       >
                         {f.label}
                       </button>
@@ -857,20 +1194,82 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   </div>
                 </div>
               </div>
-              {showQuality && (
+              {showAudioControls && (
+                <div className="chop-field">
+                  <div className="chop-row sift-seg-row">
+                    <span className="chop-label" id={`${uid}-audio-src`}>
+                      {copy.audioSource}
+                    </span>
+                    <div className="chop-seg" role="group" aria-labelledby={`${uid}-audio-src`}>
+                      {copy.audioSources.map((src) => (
+                        <button
+                          key={src.id}
+                          type="button"
+                          disabled={running}
+                          aria-pressed={(opts.audioSource ?? 'auto') === src.id}
+                          onClick={() => setAudioSource(src.id)}
+                        >
+                          {src.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+              {(showQuality || showAudioQuality) && (
                 <div className="chop-field">
                   <div className="chop-row sift-seg-row">
                     <span className="chop-label" id={`${uid}-quality`}>
                       {copy.quality}
                     </span>
                     <div className="chop-seg" role="group" aria-labelledby={`${uid}-quality`}>
-                      {copy.qualities.map((q) => (
+                      {(showQuality ? copy.qualities : copy.audioQualities).map((q) => (
                         <button key={q.id} type="button" disabled={running} aria-pressed={opts.quality === q.id} onClick={() => setQuality(q.id)}>
                           {q.label}
                         </button>
                       ))}
                     </div>
                   </div>
+                </div>
+              )}
+              {showHdStrict && (
+                <div className="chop-field">
+                  <label className="chop-row" htmlFor={`${uid}-hd-strict`}>
+                    <span className="chop-label">{copy.hdStrict}</span>
+                    <input
+                      id={`${uid}-hd-strict`}
+                      type="checkbox"
+                      checked={Boolean(opts.hdStrict)}
+                      disabled={running}
+                      onChange={(e) => setOpts((o) => ({ ...o, hdStrict: e.target.checked }))}
+                    />
+                  </label>
+                  {opts.hdStrict && <span className="sift-mono">{copy.hdStrictHint}</span>}
+                </div>
+              )}
+              {showAudioTrack && (
+                <div className="chop-field">
+                  <label className="chop-row" htmlFor={`${uid}-track`}>
+                    <span className="chop-label">{copy.audioTrack}</span>
+                    <input
+                      id={`${uid}-track`}
+                      type="number"
+                      min={0}
+                      step={1}
+                      className="chop-text sift-track-input"
+                      placeholder={copy.audioTrackPlaceholder}
+                      value={opts.audioTrack ?? ''}
+                      disabled={running}
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        if (raw === '') setOpts((o) => ({ ...o, audioTrack: null }));
+                        else {
+                          const num = Number(raw);
+                          if (Number.isInteger(num) && num >= 0) setOpts((o) => ({ ...o, audioTrack: num }));
+                        }
+                      }}
+                    />
+                  </label>
                 </div>
               )}
               {showAudioOption && (
@@ -1102,6 +1501,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                       .join(' · ')}
                   </span>
                   <span className="sift-mono">{preview.plan.filename}</span>
+                  {preview.plan.extension_pending && <span className="sift-mono">{copy.audioExtPending}</span>}
                 </div>
                 {previewLive && !previewStale && (
                   <button
@@ -1212,11 +1612,26 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                             {item.status === 'reused' && <span className="sift-badge">{copy.reused}</span>}
                           </div>
                           <span className="chop-item-meta">{meta.join(' · ')}</span>
+                          <HdAudioMeta
+                            hd={item.hdSelection}
+                            audio={item.audioFidelity}
+                            extension={item.extension}
+                            sourceHistoryId={item.sourceHistoryId}
+                            lang={lang}
+                          />
                           {item.fidelity && (
                             <span className="sift-mono">{formatFidelitySummary(item.fidelity.video)}</span>
                           )}
                           {item.warnings?.includes('SOURCE_REUSED') && (
                             <span className="sift-fidelity-note">{copy.sourceReusedNote}</span>
+                          )}
+                          {item.plan.format === 'mp4' && (
+                            <ExtractAudioPanel
+                              streams={item.audioFidelity?.streams ?? []}
+                              lang={lang}
+                              disabled={running}
+                              onExtract={(fmt, track) => extractFromLocalMp4(item, fmt, track)}
+                            />
                           )}
                           {item.fidelity && (
                             <details className="sift-fidelity-details">
@@ -1397,6 +1812,21 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                         <div className="sift-hist-detail">
                           <span className="sift-mono">{entry.filename}</span>
                           <span className="sift-mono">SHA-256 · {formatShortHash(entry.sha256)}</span>
+                          <HdAudioMeta
+                            hd={entry.hd_selection}
+                            audio={entry.audio_fidelity}
+                            extension={entry.extension}
+                            sourceHistoryId={entry.source_history_id}
+                            lang={lang}
+                          />
+                          {entry.format === 'mp4' && live && (
+                            <ExtractAudioPanel
+                              streams={entry.audio_fidelity?.streams ?? []}
+                              lang={lang}
+                              disabled={running}
+                              onExtract={(fmt, track) => extractFromLocalMp4(live, fmt, track)}
+                            />
+                          )}
                           {entry.selection_mode === 'manual' && entry.selected_candidate_id && (
                             <span className="sift-mono">
                               {copy.manualSelection} · {entry.selected_candidate_id}
@@ -1465,6 +1895,15 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                             </ul>
                           )}
                           <div className="sift-row-actions">
+                            {entry.source_history_id && history.some((h) => h.id === entry.source_history_id) && (
+                              <button
+                                type="button"
+                                className="chop-btn is-ghost sift-mini-btn"
+                                onClick={() => setExpandedId(entry.source_history_id!)}
+                              >
+                                {copy.sourceMp4Btn(entry.source_history_id)}
+                              </button>
+                            )}
                             <button type="button" className="chop-btn is-ghost sift-mini-btn" onClick={() => loadEntryToForm(entry)}>
                               {copy.loadLink}
                             </button>

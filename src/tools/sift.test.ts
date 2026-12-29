@@ -1,6 +1,10 @@
 import { expect, test } from 'vitest';
 import {
   albumFingerprintPayload,
+  AUDIO_CONTAINERS,
+  audioOutputFilename,
+  audioSourceLabel,
+  audioStatusLabel,
   avSyncLabel,
   buildVisualReport,
   buildVisualSummary,
@@ -13,7 +17,10 @@ import {
   computeVisualCrop,
   DEFAULTS,
   detectImageExt,
+  displayDimensions,
+  evaluateAudioEvidence,
   explainFidelityChoice,
+  extractMp4AudioTrack,
   filterHistory,
   formatDuration,
   formatFidelitySummary,
@@ -23,6 +30,10 @@ import {
   formatTransferSummary,
   GALLERY_TTL_MS,
   hasCandidateVariant,
+  hdFallbackReasonLabel,
+  hdScope,
+  hdStatusLabel,
+  hdTier,
   HISTORY_KEY,
   imageMimeType,
   inspectMp4,
@@ -39,6 +50,7 @@ import {
   resolveOutputFilename,
   retryDelayMs,
   sameSelection,
+  selectAudioStream,
   selectComparisonCandidate,
   sha256Hex,
   SIFT_VERSION,
@@ -93,8 +105,8 @@ const sampleEntry = (over: Partial<SiftHistoryEntry> = {}): SiftHistoryEntry => 
   ...over,
 });
 
-test('SIFT_VERSION matches Basalt 1.6.0 and exposes scoped history key and TTLs', () => {
-  expect(SIFT_VERSION).toBe('Basalt 1.6.0');
+test('SIFT_VERSION matches Basalt 2.0 and exposes scoped history key and TTLs', () => {
+  expect(SIFT_VERSION).toBe('Basalt 2.0');
   expect(HISTORY_KEY).toBe('tools.sift.history');
   expect(GALLERY_TTL_MS).toBe(600_000);
   expect(COMPARISON_TTL_MS).toBe(1_800_000);
@@ -722,4 +734,245 @@ test('parseHistory preserves Basalt 1.6.0 visual_comparison receipts and tiktoki
   expect(parsed[0].warnings).toEqual(['MULTIPLE_TIKTOKIO_HD', 'VISUAL_ALIGNMENT_LIMITED']);
   expect(parsed[0].visual_comparison).toEqual(entry.visual_comparison);
   expect(parsed[1].visual_comparison).toBeUndefined();
+});
+
+function boxBuf(type: string, body: Uint8Array): Uint8Array {
+  const out = new Uint8Array(8 + body.byteLength);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.byteLength, false);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(body, 8);
+  return out;
+}
+
+function joinBufs(parts: readonly Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, p) => sum + p.byteLength, 0);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
+}
+
+function makeExtractableMp4(audioPackets: Uint8Array[], codec = 'mp4a'): Uint8Array {
+  const ftyp = boxBuf('ftyp', new Uint8Array([0x69, 0x73, 0x6f, 0x6d, 0, 0, 2, 0, 0x69, 0x73, 0x6f, 0x6d]));
+  const mvhdBody = new Uint8Array(100);
+  const mv = new DataView(mvhdBody.buffer);
+  mv.setUint32(12, 1000, false); // timescale
+  mv.setUint32(16, 2000, false); // duration 2s
+  const mvhd = boxBuf('mvhd', mvhdBody);
+
+  // Audio track with stsd/stts/stsc/stsz/stco pointing to mdat
+  const tkhdBody = new Uint8Array(84);
+  const tkv = new DataView(tkhdBody.buffer);
+  tkv.setUint8(3, 1); // enabled flag
+  const tkhd = boxBuf('tkhd', tkhdBody);
+
+  const mdhdBody = new Uint8Array(24);
+  const mdv = new DataView(mdhdBody.buffer);
+  mdv.setUint32(12, 48000, false); // timescale
+  mdv.setUint32(16, 96000, false); // 2s
+  mdv.setUint16(20, 0x55c4, false); // 'und'
+  const mdhd = boxBuf('mdhd', mdhdBody);
+
+  const hdlrBody = new Uint8Array(24);
+  hdlrBody.set([0x73, 0x6f, 0x75, 0x6e], 8); // 'soun'
+  const hdlr = boxBuf('hdlr', hdlrBody);
+
+  const entry = new Uint8Array(36);
+  const ev = new DataView(entry.buffer);
+  ev.setUint32(0, 36, false);
+  for (let i = 0; i < 4; i++) entry[4 + i] = codec.charCodeAt(i);
+  ev.setUint16(24, 2, false); // stereo
+  ev.setUint32(32, 48000 * 65536, false); // 48 kHz
+  const stsdHeader = new Uint8Array(8);
+  new DataView(stsdHeader.buffer).setUint32(4, 1, false);
+  const stsd = boxBuf('stsd', joinBufs([stsdHeader, entry]));
+
+  const sttsBody = new Uint8Array(16);
+  const stv = new DataView(sttsBody.buffer);
+  stv.setUint32(4, 1, false);
+  stv.setUint32(8, audioPackets.length, false);
+  stv.setUint32(12, Math.floor(96000 / audioPackets.length), false);
+  const stts = boxBuf('stts', sttsBody);
+
+  const stscBody = new Uint8Array(20);
+  const scv = new DataView(stscBody.buffer);
+  scv.setUint32(4, 1, false);
+  scv.setUint32(8, 1, false); // firstChunk = 1
+  scv.setUint32(12, audioPackets.length, false); // all packets in chunk 1
+  scv.setUint32(16, 1, false);
+  const stsc = boxBuf('stsc', stscBody);
+
+  const stszBody = new Uint8Array(12 + audioPackets.length * 4);
+  const szv = new DataView(stszBody.buffer);
+  szv.setUint32(8, audioPackets.length, false);
+  audioPackets.forEach((p, i) => szv.setUint32(12 + i * 4, p.byteLength, false));
+  const stsz = boxBuf('stsz', stszBody);
+
+  const stcoBody = new Uint8Array(12);
+  const stcoDummy = boxBuf('stco', stcoBody);
+  const stbl = boxBuf('stbl', joinBufs([stsd, stts, stsc, stsz, stcoDummy]));
+  const minf = boxBuf('minf', stbl);
+  const mdia = boxBuf('mdia', joinBufs([mdhd, hdlr, minf]));
+  const trak = boxBuf('trak', joinBufs([tkhd, mdia]));
+  const moov = boxBuf('moov', joinBufs([mvhd, trak]));
+
+  const mdatPayload = joinBufs(audioPackets);
+  const mdat = boxBuf('mdat', mdatPayload);
+  const mdatDataOffset = ftyp.byteLength + moov.byteLength + 8;
+
+  // Rebuild with real chunk offset
+  const cov = new DataView(stcoBody.buffer);
+  cov.setUint32(4, 1, false);
+  cov.setUint32(8, mdatDataOffset, false);
+  const stcoReal = boxBuf('stco', stcoBody);
+  const stblReal = boxBuf('stbl', joinBufs([stsd, stts, stsc, stsz, stcoReal]));
+  const minfReal = boxBuf('minf', stblReal);
+  const mdiaReal = boxBuf('mdia', joinBufs([mdhd, hdlr, minfReal]));
+  const trakReal = boxBuf('trak', joinBufs([tkhd, mdiaReal]));
+  const moovReal = boxBuf('moov', joinBufs([mvhd, trakReal]));
+  return joinBufs([ftyp, moovReal, mdat]);
+}
+
+test('hdTier, hdScope, displayDimensions, and Basalt 2.0 labels follow upstream rules', () => {
+  expect(hdTier(true, 'complete', true)).toBe(6);
+  expect(hdTier(true, 'complete', false)).toBe(5);
+  expect(hdTier(true, 'offset_warning', true)).toBe(4);
+  expect(hdTier(false, 'complete', true)).toBe(3);
+  expect(hdTier(false, 'offset_warning', false)).toBe(2);
+  expect(hdTier(true, 'limited', true)).toBe(1);
+  expect(hdTier(true, 'missing', true)).toBe(0);
+  expect(hdTier(true, 'invalid', true)).toBe(-1);
+
+  expect(hdScope({ quality: 'wm' })).toBe('filtered');
+  expect(hdScope({ quality: 'hd', provider: 'tikwm' })).toBe('out_of_scope');
+  expect(hdScope({ quality: 'hd', provider: 'auto', tiktokioEnabled: false })).toBe('disabled');
+  expect(hdScope({ quality: 'hd', provider: 'auto', tiktokioEnabled: true })).toBe('pending');
+
+  expect(displayDimensions({ width: 1920, height: 1080, rotation: 90 })).toEqual({ width: 1080, height: 1920 });
+  expect(displayDimensions({ width: 1920, height: 1080, rotation: 0 })).toEqual({ width: 1920, height: 1080 });
+
+  expect(AUDIO_CONTAINERS.aac.ext).toBe('m4a');
+  expect(AUDIO_CONTAINERS.flac.ext).toBe('mka');
+  expect(audioOutputFilename('alice-123.mp4', 'm4a', 1)).toBe('alice-123-audio-1.m4a');
+  expect(audioOutputFilename('alice-123', 'mp3')).toBe('alice-123.mp3');
+
+  expect(hdStatusLabel('preferred_verified', 'id')).toContain('TikTokio HD');
+  expect(hdFallbackReasonLabel('out_of_scope', 'en')).toContain('TikWM');
+  expect(audioStatusLabel('packet_identical', 'id')).toBe('Paket identik');
+  expect(audioSourceLabel('provider', 'en')).toBe('Provider soundtrack');
+});
+
+test('selectAudioStream and evaluateAudioEvidence handle defaults, missing tracks, and explicit indices', () => {
+  const streams = [
+    { stream_index: 1, default: false },
+    { stream_index: 3, default: true },
+    { stream_index: 2, default: true },
+  ];
+  expect(selectAudioStream(streams).stream_index).toBe(2);
+  expect(selectAudioStream(streams, 1).stream_index).toBe(1);
+  expect(() => selectAudioStream(streams, 9)).toThrowError(SiftFailure);
+  expect(() => selectAudioStream([])).toThrowError(SiftFailure);
+
+  const noAudio = inspectMp4(makeSyntheticMp4({ width: 1080, height: 1920, fps: 30, frames: 90, codec: 'avc1', withAudio: false }), 'aaaa');
+  expect(evaluateAudioEvidence(noAudio).status).toBe('missing');
+
+  const withAudio = inspectMp4(makeSyntheticMp4({ width: 1080, height: 1920, fps: 30, frames: 90, codec: 'avc1', withAudio: true }), 'bbbb');
+  const ev = evaluateAudioEvidence(withAudio);
+  expect(ev.source).toBe('embedded');
+  expect(ev.streams).toHaveLength(1);
+  expect(ev.input_stream_index).toBe(1);
+});
+
+test('extractMp4AudioTrack copies AAC packets losslessly into a valid M4A container with packet SHA-256', async () => {
+  const pkt1 = new Uint8Array([0x21, 0x00, 0x49, 0x90, 0x02, 0x19]);
+  const pkt2 = new Uint8Array([0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c, 0xff]);
+  const mp4 = makeExtractableMp4([pkt1, pkt2], 'mp4a');
+  const extracted = await extractMp4AudioTrack(mp4);
+  expect(extracted.ext).toBe('m4a');
+  expect(extracted.mime).toBe('audio/mp4');
+  expect(extracted.codec).toBe('aac');
+  expect(extracted.packetCount).toBe(2);
+  expect(extracted.sampleRateHz).toBe(48000);
+  expect(extracted.channels).toBe(2);
+  expect(extracted.channelLayout).toBe('stereo');
+  expect(extracted.packetSha256).toMatch(/^[a-f0-9]{64}$/);
+  // Output starts with ftyp M4A box and preserves exact packet bytes at the end inside mdat
+  expect(String.fromCharCode(...extracted.bytes.slice(4, 12))).toBe('ftypM4A ');
+  const tail = extracted.bytes.slice(extracted.bytes.byteLength - (pkt1.byteLength + pkt2.byteLength));
+  expect(Array.from(tail)).toEqual([...pkt1, ...pkt2]);
+
+  // Re-extracting from the generated M4A yields the exact same packet digest
+  const again = await extractMp4AudioTrack(extracted.bytes);
+  expect(again.packetSha256).toBe(extracted.packetSha256);
+  expect(again.packetCount).toBe(extracted.packetCount);
+});
+
+test('parseHistory schema 4, filterHistory, matchesHistoryEntry, and Basalt 2.0 error codes work end-to-end', () => {
+  const hdMp4 = sampleEntry({
+    id: 40,
+    quality: 'hd',
+    hd_strict: false,
+    integrity_status: 'source_verified',
+    hd_selection: {
+      policy_version: 2,
+      strict: false,
+      status: 'alternate_verified',
+      tiktokio_hd: 'out_of_scope',
+      site_reference_status: 'not_checked',
+      fallback_reason: 'out_of_scope',
+    },
+    audio_fidelity: {
+      source: 'embedded',
+      operation: 'preserved_in_mp4',
+      status: 'complete',
+      input_stream_index: 1,
+    },
+  });
+  const extracted = sampleEntry({
+    id: 41,
+    format: 'audio',
+    extension: 'm4a',
+    source_history_id: 40,
+    audio_source: 'video',
+    audio_track: 1,
+    quality: 'hd',
+    variant: 'audio',
+    filename: 'alice-123-audio-1.m4a',
+    warnings: ['AUDIO_REUSED_SNAPSHOT'],
+    audio_fidelity: {
+      source: 'embedded',
+      operation: 'stream_copy',
+      status: 'packet_identical',
+      input_stream_index: 1,
+      input_codec: 'aac',
+      output_codec: 'aac',
+    },
+  });
+  const parsed = parseHistory(JSON.stringify([hdMp4, extracted]));
+  expect(parsed).toHaveLength(2);
+  expect(parsed[0].hd_selection?.status).toBe('alternate_verified');
+  expect(parsed[1].format).toBe('audio');
+  expect(parsed[1].extension).toBe('m4a');
+  expect(parsed[1].source_history_id).toBe(40);
+  expect(parsed[1].audio_fidelity?.status).toBe('packet_identical');
+
+  expect(filterHistory(parsed, '', 'audio').map((e) => e.id)).toEqual([41]);
+  expect(filterHistory(parsed, '', 'mp4').map((e) => e.id)).toEqual([40]);
+
+  expect(
+    matchesHistoryEntry(parsed[1], '123', { ...DEFAULTS, format: 'audio', quality: 'hd', audioSource: 'video', audioTrack: 1 }),
+  ).toBe(true);
+  expect(
+    matchesHistoryEntry(parsed[1], '123', { ...DEFAULTS, format: 'audio', quality: 'hd', audioSource: 'video', audioTrack: 2 }),
+  ).toBe(false);
+  expect(matchesHistoryEntry(parsed[0], '123', { ...DEFAULTS, format: 'mp4', quality: 'hd', hdStrict: true })).toBe(false);
+
+  expect(siftErrorMessage('E_HD_UNAVAILABLE', 'en')).toContain('TikTokio HD');
+  expect(siftErrorMessage('E_AUDIO_FORMAT', 'id')).toContain('MP3');
+  expect(siftErrorMessage('E_AUDIO_UNVERIFIED', 'en').length).toBeGreaterThan(10);
+  expect(siftErrorMessage('E_AUDIO_UNAVAILABLE', 'id').length).toBeGreaterThan(10);
 });

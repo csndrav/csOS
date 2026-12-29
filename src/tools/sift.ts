@@ -1,7 +1,7 @@
 import type { HomeLang } from '../lib/homeCopy';
 import { toolStorageKey } from './storage';
 
-export const SIFT_VERSION = 'Basalt 1.6.0';
+export const SIFT_VERSION = 'Basalt 2.0';
 export const TIKWM_API = 'https://www.tikwm.com/api/';
 /** Batas ukuran unduhan, sama dengan `max_bytes` bawaan di repo Sift. */
 export const MAX_BYTES = 500_000_000;
@@ -11,23 +11,30 @@ export const MAX_PHOTOS = 100;
 export const MAX_IMAGE_PIXELS = 50_000_000;
 /** Batas riwayat metadata permanen di browser. */
 export const MAX_HISTORY = 50;
-/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 1.6.0). */
+/** Masa berlaku snapshot galeri foto (10 menit, sama dengan Basalt 2.0). */
 export const GALLERY_TTL_MS = 10 * 60 * 1000;
-/** Masa berlaku sesi comparison manual (30 menit, sama dengan Basalt 1.6.0). */
+/** Masa berlaku sesi comparison manual (30 menit, sama dengan Basalt 2.0). */
 export const COMPARISON_TTL_MS = 30 * 60 * 1000;
 /** Batas kandidat unik per sesi comparison manual. */
 export const COMPARISON_MAX_CANDIDATES = 8;
 /** Batas percobaan resume Range per transfer MP4. */
 export const RESUME_MAX_ATTEMPTS = 2;
-/** Masa berlaku izin pemutaran motion preview (120 detik, sama dengan Basalt 1.6.0). */
+/** Masa berlaku izin pemutaran motion preview (120 detik, sama dengan Basalt 2.0). */
 export const VISUAL_TOKEN_TTL_MS = 120_000;
 /** Rentang dan langkah koreksi offset B dalam milidetik. */
 export const VISUAL_OFFSET_MIN_MS = -2000;
 export const VISUAL_OFFSET_MAX_MS = 2000;
 export const VISUAL_OFFSET_STEP_MS = 10;
-/** Pilihan zoom bersama dan durasi cuplikan motion preview (Basalt 1.6.0). */
+/** Pilihan zoom bersama dan durasi cuplikan motion preview (Basalt 2.0). */
 export const VISUAL_ZOOM_OPTIONS = ['fit', 1, 2, 4] as const;
 export const VISUAL_DURATION_OPTIONS = [3000, 4000, 5000] as const;
+/** Pemetaan codec audio ke ekstensi kontainer lossless (selaras `tkdl/audio.py`). */
+export const AUDIO_CONTAINERS: Readonly<Record<string, { ext: SiftAudioExt; mime: string }>> = {
+  aac: { ext: 'm4a', mime: 'audio/mp4' },
+  alac: { ext: 'm4a', mime: 'audio/mp4' },
+  mp3: { ext: 'mp3', mime: 'audio/mpeg' },
+  flac: { ext: 'mka', mime: 'audio/x-matroska' },
+};
 /** TikWM membatasi satu permintaan per detik. */
 export const MIN_GAP_MS = 1100;
 export const RETRY_DELAYS_MS = [1000, 3000] as const;
@@ -36,8 +43,30 @@ export const TIKWM_TIMEOUT_MS = 60_000;
 export const HISTORY_KEY = toolStorageKey('sift', 'history');
 
 export type SiftMediaType = 'video' | 'photo';
-export type SiftFormat = 'auto' | 'mp4' | 'mp3' | 'photo';
-export type SiftFormatFilter = 'all' | 'mp4' | 'mp3' | 'photo';
+export type SiftFormat = 'auto' | 'mp4' | 'audio' | 'mp3' | 'photo';
+export type SiftFormatFilter = 'all' | 'mp4' | 'audio' | 'mp3' | 'photo';
+export type SiftAudioSource = 'auto' | 'video' | 'provider';
+export type SiftAudioExt = 'm4a' | 'mp3' | 'mka';
+export type SiftAudioEvidenceStatus =
+  | 'pending'
+  | 'complete'
+  | 'offset_warning'
+  | 'limited'
+  | 'missing'
+  | 'truncated'
+  | 'invalid'
+  | 'packet_identical'
+  | 'decoded_identical'
+  | 'transcoded';
+export type SiftAudioOperation = 'preserved_in_mp4' | 'stream_copy' | 'direct_copy' | 'transcoded';
+export type SiftHdScope = 'pending' | 'filtered' | 'out_of_scope' | 'disabled' | 'available' | 'unavailable' | 'provider_failed';
+export type SiftHdSelectionStatus =
+  | 'pending'
+  | 'preferred_verified'
+  | 'alternate_verified'
+  | 'below_hd'
+  | 'no_audio'
+  | 'partial';
 export type SiftQuality = 'nowm' | 'hd' | 'wm' | 'source';
 export type SiftQualityStatus = 'standard' | 'pending' | 'verified' | 'partial';
 export type SiftIntegrityStatus = 'pending' | 'source_verified' | 'failed';
@@ -72,7 +101,19 @@ export type SiftWarning =
   | 'FRAME_AUDIT_LIMITED'
   | 'POTENTIAL_FREEZE'
   | 'MULTIPLE_TIKTOKIO_HD'
-  | 'VISUAL_ALIGNMENT_LIMITED';
+  | 'VISUAL_ALIGNMENT_LIMITED'
+  | 'HD_PROVIDER_DISABLED'
+  | 'HD_LABEL_MISMATCH'
+  | 'HD_ALTERNATE_SOURCE'
+  | 'HD_BELOW_TARGET'
+  | 'HD_SCAN_LIMITED'
+  | 'HD_REUSED_SNAPSHOT'
+  | 'AUDIO_MULTIPLE_DEFAULTS'
+  | 'AUDIO_SCAN_LIMITED'
+  | 'AUDIO_PROVIDER_SEPARATE'
+  | 'AUDIO_TRANSCODED'
+  | 'AUDIO_PARAMETERS_CHANGED'
+  | 'AUDIO_REUSED_SNAPSHOT';
 export type SiftNaming = 'id' | 'title';
 export type SiftDuplicatePolicy = 'auto' | 'reuse' | 'keep';
 export type SiftDownloadStatus = 'downloaded' | 'reused';
@@ -92,6 +133,74 @@ export interface SiftCandidate {
 export interface SiftCandidateAlias {
   provider: 'tikwm' | 'tiktokio';
   variant: SiftCandidate['kind'];
+}
+
+export interface SiftHdCandidateRow {
+  provider: 'tikwm' | 'tiktokio';
+  variant: SiftCandidate['kind'];
+  index: number;
+  sha256: string;
+  aliases: SiftCandidateAlias[];
+  audio_status: SiftAudioEvidenceStatus;
+  width: number;
+  height: number;
+  fps: number | null;
+}
+
+export interface SiftHdSelection {
+  policy_version: 2;
+  strict: boolean;
+  status: SiftHdSelectionStatus;
+  tiktokio_hd: SiftHdScope;
+  selected_has_tiktokio_hd_alias?: boolean;
+  site_reference_status: 'not_checked';
+  fallback_reason?: string | null;
+  candidates?: SiftHdCandidateRow[];
+  failures?: { provider: string; variant: string; index: number; reason: string }[];
+  display_width?: number;
+  display_height?: number;
+}
+
+export interface SiftAudioStreamEvidence {
+  stream_index: number;
+  codec: string | null;
+  sample_rate_hz: number | null;
+  channels: number | null;
+  channel_layout?: string | null;
+  language?: string | null;
+  default?: boolean;
+  duration_s: number | null;
+  sample_count?: number | null;
+  decoded_frames?: number;
+  bitrate_bps?: number | null;
+  start_s?: number | null;
+  end_s?: number | null;
+}
+
+export interface SiftAudioFidelity {
+  source: 'embedded' | 'provider';
+  operation?: SiftAudioOperation;
+  status: SiftAudioEvidenceStatus;
+  streams?: SiftAudioStreamEvidence[];
+  input_stream_index?: number | null;
+  multiple_defaults?: boolean;
+  source_mp4_sha256?: string;
+  source_status?: SiftAudioEvidenceStatus;
+  input_codec?: string | null;
+  output_codec?: string | null;
+  sample_rate_hz?: number | null;
+  channels?: number | null;
+  channel_layout?: string | null;
+  bitrate_bps?: number | null;
+  duration_s?: number | null;
+  input_sample_rate_hz?: number | null;
+  input_channels?: number | null;
+  packet_count?: number;
+  output_packet_count?: number;
+  source_packet_sha256?: string;
+  output_packet_sha256?: string;
+  sample_count?: number | null;
+  output_sample_count?: number | null;
 }
 
 export interface SiftVisualHdReport {
@@ -182,10 +291,19 @@ export interface SiftVideoInspection {
 }
 
 export interface SiftAudioInspection {
+  streamIndex?: number;
   codec: string | null;
   sampleRateHz: number | null;
   channels: number | null;
+  channelLayout?: string | null;
+  language?: string | null;
+  default?: boolean;
   durationS: number | null;
+  sampleCount?: number | null;
+  decodedFrames?: number;
+  bitrateBps?: number | null;
+  startS?: number | null;
+  endS?: number | null;
 }
 
 export interface SiftFidelityInspection {
@@ -267,6 +385,9 @@ export interface SiftOptions {
   withAudio: boolean;
   duplicate: SiftDuplicatePolicy;
   resume?: boolean;
+  hdStrict?: boolean;
+  audioSource?: SiftAudioSource;
+  audioTrack?: number | null;
 }
 
 export const DEFAULTS: SiftOptions = {
@@ -276,6 +397,9 @@ export const DEFAULTS: SiftOptions = {
   withAudio: false,
   duplicate: 'auto',
   resume: true,
+  hdStrict: false,
+  audioSource: 'auto',
+  audioTrack: null,
 };
 
 export interface SiftPlan {
@@ -288,14 +412,18 @@ export interface SiftPlan {
   duration_s: number | null;
   cover_url: string | null;
   variant: 'audio' | 'mp4_nowm' | 'mp4_hd' | 'mp4_wm' | 'photo_album';
-  format: 'mp4' | 'mp3' | 'photo';
+  format: 'mp4' | 'audio' | 'mp3' | 'photo';
   filename: string;
+  extension?: string | null;
+  extension_pending?: boolean;
   media_url: string;
   size: number | null;
   photos: SiftPhoto[];
   audio_url: string | null;
+  audio_source?: 'video' | 'provider';
+  audio_track?: number | null;
   with_audio: boolean;
-  formats_available?: ('mp4' | 'mp3' | 'photo')[];
+  formats_available?: ('mp4' | 'audio' | 'mp3' | 'photo')[];
   audio_available?: boolean;
   photo_count?: number;
   photo_total?: number;
@@ -308,6 +436,8 @@ export interface SiftPlan {
   candidates?: SiftCandidate[];
   selection_mode?: SiftSelectionMode;
   visual_comparison?: SiftVisualComparisonSummary | null;
+  hd_selection?: SiftHdSelection | null;
+  audio_fidelity?: SiftAudioFidelity | null;
   frame_integrity?: SiftFrameIntegrity;
   av_sync?: SiftAvSync;
   transfer?: SiftTransferStats;
@@ -327,7 +457,12 @@ export interface SiftHistoryEntry {
   title: string;
   author: string;
   media_type: SiftMediaType;
-  format: 'mp4' | 'mp3' | 'photo';
+  format: 'mp4' | 'audio' | 'mp3' | 'photo';
+  extension?: string | null;
+  source_history_id?: number;
+  audio_source?: 'auto' | 'video' | 'provider';
+  audio_track?: number | null;
+  hd_strict?: boolean;
   variant: SiftPlan['variant'];
   filename: string;
   bytes: number;
@@ -347,6 +482,8 @@ export interface SiftHistoryEntry {
   selected_candidate_id?: string;
   recommended_candidate_id?: string;
   visual_comparison?: SiftVisualComparisonSummary | null;
+  hd_selection?: SiftHdSelection | null;
+  audio_fidelity?: SiftAudioFidelity | null;
   aliases?: SiftCandidateAlias[];
   av_sync?: SiftAvSync;
   frame_integrity?: SiftFrameIntegrity;
@@ -371,6 +508,10 @@ export type SiftErrorCode =
   | 'E_SLIDESHOW'
   | 'E_NO_AUDIO'
   | 'E_QUALITY'
+  | 'E_HD_UNAVAILABLE'
+  | 'E_AUDIO_UNAVAILABLE'
+  | 'E_AUDIO_UNVERIFIED'
+  | 'E_AUDIO_FORMAT'
   | 'E_INTEGRITY'
   | 'E_COMPARISON_STALE'
   | 'E_VISUAL_LIMIT'
@@ -402,6 +543,10 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_SLIDESHOW',
   'E_NO_AUDIO',
   'E_QUALITY',
+  'E_HD_UNAVAILABLE',
+  'E_AUDIO_UNAVAILABLE',
+  'E_AUDIO_UNVERIFIED',
+  'E_AUDIO_FORMAT',
   'E_INTEGRITY',
   'E_COMPARISON_STALE',
   'E_VISUAL_LIMIT',
@@ -699,35 +844,50 @@ function parseMvhdDuration(view: DataView, box: Mp4Box): number | null {
   return duration / timescale;
 }
 
-function parseMdhd(view: DataView, box: Mp4Box): { timescale: number; durationS: number | null } {
+function decodeIsoLanguage(packed: number): string | null {
+  const c1 = (packed >> 10) & 0x1f;
+  const c2 = (packed >> 5) & 0x1f;
+  const c3 = packed & 0x1f;
+  if (!c1 || !c2 || !c3) return null;
+  const code = String.fromCharCode(c1 + 0x60, c2 + 0x60, c3 + 0x60);
+  if (code === 'und' || !/^[a-z]{3}$/.test(code)) return null;
+  return code;
+}
+
+function parseMdhd(view: DataView, box: Mp4Box): { timescale: number; durationS: number | null; language: string | null } {
   const body = box.start + box.headerSize;
-  if (body + 4 > box.end) return { timescale: 0, durationS: null };
+  if (body + 4 > box.end) return { timescale: 0, durationS: null, language: null };
   const version = view.getUint8(body);
   let timescale = 0;
   let duration = 0;
+  let langOffset = 0;
   if (version === 1) {
-    if (body + 32 > box.end) return { timescale: 0, durationS: null };
+    if (body + 32 > box.end) return { timescale: 0, durationS: null, language: null };
     timescale = view.getUint32(body + 20, false);
     duration = readUint64(view, body + 24);
+    langOffset = body + 32;
   } else {
-    if (body + 20 > box.end) return { timescale: 0, durationS: null };
+    if (body + 20 > box.end) return { timescale: 0, durationS: null, language: null };
     timescale = view.getUint32(body + 12, false);
     duration = view.getUint32(body + 16, false);
+    langOffset = body + 20;
   }
-  return { timescale, durationS: timescale > 0 && duration > 0 ? duration / timescale : null };
+  const language = langOffset + 2 <= box.end ? decodeIsoLanguage(view.getUint16(langOffset, false)) : null;
+  return { timescale, durationS: timescale > 0 && duration > 0 ? duration / timescale : null, language };
 }
 
-function parseTkhd(view: DataView, box: Mp4Box): { width: number; height: number; rotation: number } {
+function parseTkhd(view: DataView, box: Mp4Box): { width: number; height: number; rotation: number; enabled: boolean } {
   const body = box.start + box.headerSize;
-  if (body + 4 > box.end) return { width: 0, height: 0, rotation: 0 };
+  if (body + 4 > box.end) return { width: 0, height: 0, rotation: 0, enabled: true };
   const version = view.getUint8(body);
+  const flags = (view.getUint8(body + 1) << 16) | (view.getUint8(body + 2) << 8) | view.getUint8(body + 3);
   const matrixOffset = version === 1 ? body + 52 : body + 40;
   const sizeOffset = version === 1 ? body + 88 : body + 76;
-  if (sizeOffset + 8 > box.end) return { width: 0, height: 0, rotation: 0 };
+  if (sizeOffset + 8 > box.end) return { width: 0, height: 0, rotation: 0, enabled: (flags & 1) !== 0 };
   const width = Math.round(view.getUint32(sizeOffset, false) / 65536);
   const height = Math.round(view.getUint32(sizeOffset + 4, false) / 65536);
   const rotation = parseRotation(view, matrixOffset, box.end);
-  return { width, height, rotation };
+  return { width, height, rotation, enabled: (flags & 1) !== 0 };
 }
 
 function parseStts(
@@ -798,6 +958,22 @@ function parseStts(
   return { frameCount, durationS, fps, fpsRatio, cadence, gapCount, maxGapMs, missingTimestampCount };
 }
 
+function parseStszSampleSizes(view: DataView, box: Mp4Box): number[] | null {
+  const body = box.start + box.headerSize;
+  if (body + 12 > box.end) return null;
+  const sampleSize = view.getUint32(body + 4, false);
+  const sampleCount = view.getUint32(body + 8, false);
+  if (sampleCount === 0) return [];
+  if (sampleSize > 0) return Array.from({ length: sampleCount }, () => sampleSize);
+  const out: number[] = [];
+  let pos = body + 12;
+  for (let i = 0; i < sampleCount && pos + 4 <= box.end; i++) {
+    out.push(view.getUint32(pos, false));
+    pos += 4;
+  }
+  return out.length === sampleCount ? out : null;
+}
+
 function parseStszBytes(view: DataView, box: Mp4Box): number | null {
   const body = box.start + box.headerSize;
   if (body + 12 > box.end) return null;
@@ -812,6 +988,14 @@ function parseStszBytes(view: DataView, box: Mp4Box): number | null {
     pos += 4;
   }
   return total > 0 ? total : null;
+}
+
+function channelLayoutFor(channels: number | null): string | null {
+  if (channels === 1) return 'mono';
+  if (channels === 2) return 'stereo';
+  if (channels === 6) return '5.1';
+  if (channels === 8) return '7.1';
+  return null;
 }
 
 /**
@@ -833,9 +1017,11 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
 
   let video: SiftVideoInspection | null = null;
   const audioStreams: SiftAudioInspection[] = [];
+  let streamIdx = -1;
 
   for (const trak of moovChildren) {
     if (trak.type !== 'trak') continue;
+    streamIdx += 1;
     const trakChildren = readChildBoxes(bytes, view, trak.start + trak.headerSize, trak.end);
     const tkhd = trakChildren.find((b) => b.type === 'tkhd');
     const mdia = trakChildren.find((b) => b.type === 'mdia');
@@ -848,7 +1034,9 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
     if (handler !== 'vide' && handler !== 'soun') continue;
 
     const mdhd = mdiaChildren.find((b) => b.type === 'mdhd');
-    const { timescale, durationS: mdhdDuration } = mdhd ? parseMdhd(view, mdhd) : { timescale: 0, durationS: null };
+    const { timescale, durationS: mdhdDuration, language } = mdhd
+      ? parseMdhd(view, mdhd)
+      : { timescale: 0, durationS: null, language: null };
 
     const minf = mdiaChildren.find((b) => b.type === 'minf');
     const minfChildren = minf ? readChildBoxes(bytes, view, minf.start + minf.headerSize, minf.end) : [];
@@ -888,7 +1076,7 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
     }
 
     if (handler === 'vide' && !video) {
-      const tk = tkhd ? parseTkhd(view, tkhd) : { width: 0, height: 0, rotation: 0 };
+      const tk = tkhd ? parseTkhd(view, tkhd) : { width: 0, height: 0, rotation: 0, enabled: true };
       const width = tk.width > 0 ? tk.width : entryWidth;
       const height = tk.height > 0 ? tk.height : entryHeight;
       if (width <= 0 || height <= 0) continue;
@@ -940,11 +1128,37 @@ export function inspectMp4(bytes: Uint8Array, sha256: string): SiftFidelityInspe
         timeline,
       };
     } else if (handler === 'soun') {
+      const tk = tkhd ? parseTkhd(view, tkhd) : { width: 0, height: 0, rotation: 0, enabled: true };
+      const stsz = stblChildren.find((b) => b.type === 'stsz');
+      const stszBytes = stsz ? parseStszBytes(view, stsz) : null;
+      const stszCount = stsz && stsz.start + stsz.headerSize + 12 <= stsz.end ? view.getUint32(stsz.start + stsz.headerSize + 8, false) : null;
+      const stts = stblChildren.find((b) => b.type === 'stts');
+      const audioTiming = stts ? parseStts(view, stts, timescale) : null;
+      const audioDurationS = audioTiming?.durationS ?? mdhdDuration;
+      const roundedAudioDur = audioDurationS !== null ? Math.round(audioDurationS * 1000) / 1000 : null;
+      const decodedFrames = stszCount ?? audioTiming?.frameCount ?? 0;
+      const bitrateBps =
+        stszBytes !== null && audioDurationS !== null && audioDurationS > 0
+          ? Math.round((stszBytes * 8) / audioDurationS)
+          : null;
+      const sampleCount =
+        sampleRateHz !== null && audioDurationS !== null && audioDurationS > 0
+          ? Math.round(sampleRateHz * audioDurationS)
+          : null;
       audioStreams.push({
+        streamIndex: streamIdx,
         codec,
         sampleRateHz,
         channels,
-        durationS: mdhdDuration !== null ? Math.round(mdhdDuration * 1000) / 1000 : null,
+        channelLayout: channelLayoutFor(channels),
+        language,
+        default: tk.enabled,
+        durationS: roundedAudioDur,
+        sampleCount,
+        decodedFrames,
+        bitrateBps,
+        startS: roundedAudioDur !== null ? 0 : null,
+        endS: roundedAudioDur,
       });
     }
   }
@@ -1425,6 +1639,466 @@ export function formatFidelitySummary(video: Pick<SiftVideoInspection, 'width' |
   return parts.join(' · ');
 }
 
+/** Peringkat kebijakan HD Basalt 2.0 (selaras `hd.tier` di `tkdl/hd.py`). */
+export function hdTier(isHd: boolean, status: SiftAudioEvidenceStatus, preferred: boolean): number {
+  if (status === 'complete') return isHd ? (preferred ? 6 : 5) : 3;
+  if (status === 'offset_warning') return isHd ? 4 : 2;
+  if (status === 'limited') return 1;
+  if (status === 'missing') return 0;
+  return -1;
+}
+
+/** Cakupan kandidat TikTokio HD untuk permintaan saat ini (selaras `hd.scope`). */
+export function hdScope(opts: { quality: SiftQuality; provider?: 'auto' | 'tikwm' | 'tiktokio'; tiktokioEnabled?: boolean }): SiftHdScope {
+  if (opts.quality === 'wm') return 'filtered';
+  const provider = opts.provider ?? 'tikwm';
+  if (provider === 'tikwm') return 'out_of_scope';
+  if (provider === 'auto' && !opts.tiktokioEnabled) return 'disabled';
+  return 'pending';
+}
+
+/** Konversi `SiftAudioInspection[]` menjadi bukti `SiftAudioStreamEvidence[]`. */
+export function toAudioStreamEvidence(streams: readonly SiftAudioInspection[]): SiftAudioStreamEvidence[] {
+  return streams.map((s, idx) => ({
+    stream_index: s.streamIndex ?? idx + 1,
+    codec: s.codec,
+    sample_rate_hz: s.sampleRateHz,
+    channels: s.channels,
+    channel_layout: s.channelLayout ?? channelLayoutFor(s.channels),
+    language: s.language ?? null,
+    default: s.default ?? idx === 0,
+    duration_s: s.durationS,
+    sample_count: s.sampleCount ?? null,
+    decoded_frames: s.decodedFrames ?? 0,
+    bitrate_bps: s.bitrateBps ?? null,
+    start_s: s.startS ?? (s.durationS !== null ? 0 : null),
+    end_s: s.endS ?? s.durationS,
+  }));
+}
+
+/** Pilih trek audio eksplisit (`stream_index`), atau default terendah, atau trek pertama. */
+export function selectAudioStream<T extends { stream_index: number; default?: boolean }>(
+  streams: readonly T[],
+  index?: number | null,
+): T {
+  if (index !== undefined && index !== null) {
+    const found = streams.find((s) => Number.isInteger(index) && s.stream_index === index);
+    if (!found) throw new SiftFailure('E_INPUT', 'Selected audio track is not available.');
+    return found;
+  }
+  if (streams.length === 0) throw new SiftFailure('E_NO_AUDIO', 'MP4 has no audio track.');
+  const defaults = streams.filter((s) => s.default);
+  if (defaults.length > 0) {
+    return defaults.reduce((best, cur) => (cur.stream_index < best.stream_index ? cur : best));
+  }
+  return streams[0];
+}
+
+/** Evaluasi kelengkapan & keselarasan trek audio tertanam (selaras `audio.evidence`). */
+export function evaluateAudioEvidence(inspection: SiftFidelityInspection): SiftAudioFidelity {
+  const streams = toAudioStreamEvidence(inspection.audioStreams);
+  const sync = inspection.avSync;
+  let status: SiftAudioEvidenceStatus = 'complete';
+  if (streams.length === 0) {
+    status = 'missing';
+  } else if (!inspection.scanCompleted) {
+    status = 'limited';
+  } else if (streams.some((a) => !a.codec || !a.channels || !a.sample_rate_hz || a.duration_s === null)) {
+    status = 'limited';
+  } else if (streams.some((a) => a.decoded_frames !== undefined && a.decoded_frames === 0)) {
+    status = 'invalid';
+  } else if (
+    streams.some(
+      (a) =>
+        a.duration_s !== null &&
+        a.sample_count &&
+        a.sample_rate_hz &&
+        a.duration_s - a.sample_count / a.sample_rate_hz > Math.max(0.1, 0.02 * a.duration_s),
+    )
+  ) {
+    status = 'truncated';
+  } else if (!sync || sync.partial || !['aligned', 'offset_detected', 'large_offset'].includes(sync.status)) {
+    status = 'limited';
+  } else if (sync.status !== 'aligned') {
+    status = 'offset_warning';
+  }
+  return {
+    source: 'embedded',
+    operation: 'preserved_in_mp4',
+    status,
+    streams,
+    input_stream_index: streams.length > 0 ? selectAudioStream(streams).stream_index : null,
+    multiple_defaults: streams.filter((s) => s.default).length > 1,
+  };
+}
+
+/** Nama berkas hasil ekstraksi audio sesuai pola upstream (`{stem}-audio-{streamIndex}.{ext}`). */
+export function audioOutputFilename(baseFilename: string, ext: SiftAudioExt, streamIndex?: number | null): string {
+  const stem = baseFilename.replace(/\.[^.]+$/, '');
+  const suffix = streamIndex !== undefined && streamIndex !== null ? `-audio-${streamIndex}` : '';
+  return `${stem}${suffix}.${ext}`;
+}
+
+/** Resolusi tampilan video sesudah mempertimbangkan rotasi 90°/270°. */
+export function displayDimensions(video: Pick<SiftVideoInspection, 'width' | 'height' | 'rotation'>): { width: number; height: number } {
+  const rot = ((video.rotation % 360) + 360) % 360;
+  if (rot === 90 || rot === 270) return { width: video.height, height: video.width };
+  return { width: video.width, height: video.height };
+}
+
+export function hdStatusLabel(status: SiftHdSelectionStatus, lang: HomeLang): string {
+  const id = lang === 'id';
+  switch (status) {
+    case 'preferred_verified':
+      return id ? 'TikTokio HD terverifikasi' : 'TikTokio HD verified';
+    case 'alternate_verified':
+      return id ? 'Sumber alternatif' : 'Alternate source';
+    case 'below_hd':
+      return id ? 'Di bawah HD' : 'Below HD';
+    case 'no_audio':
+      return id ? 'Tanpa audio' : 'No audio';
+    case 'partial':
+      return id ? 'Verifikasi parsial' : 'Partial check';
+    default:
+      return id ? 'Menunggu verifikasi' : 'Pending';
+  }
+}
+
+export function hdFallbackReasonLabel(reason: string, lang: HomeLang): string {
+  const id = lang === 'id';
+  const map: Record<string, string> = id
+    ? {
+        out_of_scope: 'Browser hanya memakai TikWM',
+        filtered: 'Tersaring watermark',
+        disabled: 'TikTokio nonaktif',
+        audio_missing: 'TikTokio HD tanpa audio',
+        below_hd: 'Resolusi di bawah 720p',
+        audio_offset_warning: 'Waktu audio bergeser',
+        provider_failed: 'Provider tidak tersedia',
+        unavailable: 'Varian HD tidak tersedia',
+        scan_limited: 'Pemindaian terbatas',
+      }
+    : {
+        out_of_scope: 'Browser queries TikWM only',
+        filtered: 'Filtered by watermark',
+        disabled: 'TikTokio disabled',
+        audio_missing: 'TikTokio HD missing audio',
+        below_hd: 'Resolution below 720p',
+        audio_offset_warning: 'Audio timing offset',
+        provider_failed: 'Provider unavailable',
+        unavailable: 'HD variant unavailable',
+        scan_limited: 'Scan limited',
+      };
+  return map[reason] ?? reason;
+}
+
+export function audioStatusLabel(status: SiftAudioEvidenceStatus, lang: HomeLang): string {
+  const id = lang === 'id';
+  switch (status) {
+    case 'packet_identical':
+      return id ? 'Paket identik' : 'Packets identical';
+    case 'decoded_identical':
+      return id ? 'PCM identik' : 'Decoded identical';
+    case 'complete':
+      return id ? 'Lengkap' : 'Complete';
+    case 'offset_warning':
+      return id ? 'Pergeseran waktu' : 'Offset warning';
+    case 'limited':
+      return id ? 'Terbatas' : 'Limited';
+    case 'missing':
+      return id ? 'Tanpa audio' : 'Missing';
+    case 'truncated':
+      return id ? 'Terpotong' : 'Truncated';
+    case 'invalid':
+      return id ? 'Tidak valid' : 'Invalid';
+    case 'transcoded':
+      return id ? 'Terkonversi' : 'Transcoded';
+    default:
+      return id ? 'Menunggu' : 'Pending';
+  }
+}
+
+export function audioSourceLabel(source: 'embedded' | 'provider', lang: HomeLang): string {
+  const id = lang === 'id';
+  return source === 'provider' ? (id ? 'Soundtrack provider' : 'Provider soundtrack') : id ? 'Audio video' : 'Embedded audio';
+}
+
+function makeBox(type: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(8 + body.byteLength);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.byteLength, false);
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(body, 8);
+  return out;
+}
+
+function parseStsc(view: DataView, box: Mp4Box): { firstChunk: number; samplesPerChunk: number }[] {
+  const body = box.start + box.headerSize;
+  if (body + 8 > box.end) return [];
+  const count = view.getUint32(body + 4, false);
+  const entries: { firstChunk: number; samplesPerChunk: number }[] = [];
+  let pos = body + 8;
+  for (let i = 0; i < count && pos + 12 <= box.end; i++) {
+    entries.push({
+      firstChunk: view.getUint32(pos, false),
+      samplesPerChunk: view.getUint32(pos + 4, false),
+    });
+    pos += 12;
+  }
+  return entries;
+}
+
+function parseChunkOffsets(view: DataView, box: Mp4Box): { offsets: number[]; is64: boolean; tableStart: number } {
+  const body = box.start + box.headerSize;
+  const is64 = box.type === 'co64';
+  if (body + 8 > box.end) return { offsets: [], is64, tableStart: body + 8 };
+  const count = view.getUint32(body + 4, false);
+  const stride = is64 ? 8 : 4;
+  const offsets: number[] = [];
+  let pos = body + 8;
+  for (let i = 0; i < count && pos + stride <= box.end; i++) {
+    offsets.push(is64 ? readUint64(view, pos) : view.getUint32(pos, false));
+    pos += stride;
+  }
+  return { offsets, is64, tableStart: body + 8 };
+}
+
+function writeUint64(view: DataView, offset: number, value: number) {
+  const hi = Math.floor(value / 0x1_0000_0000);
+  const lo = value >>> 0;
+  view.setUint32(offset, hi, false);
+  view.setUint32(offset + 4, lo, false);
+}
+
+function concatUint8Arrays(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
+  let total = 0;
+  for (const p of parts) total += p.byteLength;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
+}
+
+async function computePacketDigest(packets: readonly Uint8Array[]): Promise<string> {
+  const enc = new TextEncoder();
+  const chunks: Uint8Array[] = [enc.encode('sift-audio-packets-v1\n')];
+  for (const pkt of packets) {
+    const h = await sha256Hex(pkt);
+    chunks.push(enc.encode(`${pkt.byteLength}:${h}\n`));
+  }
+  return sha256Hex(concatUint8Arrays(chunks));
+}
+
+export interface ExtractedAudioTrack {
+  bytes: Uint8Array<ArrayBuffer>;
+  ext: SiftAudioExt;
+  mime: string;
+  streamIndex: number;
+  codec: string;
+  sampleRateHz: number | null;
+  channels: number | null;
+  channelLayout: string | null;
+  durationS: number | null;
+  bitrateBps: number | null;
+  packetCount: number;
+  packetSha256: string;
+  sampleCount: number | null;
+  multipleDefaults: boolean;
+}
+
+/**
+ * Ekstraksi lossless (stream copy) trek audio dari MP4 non-fragmented ke kontainer `.m4a` (`ipod`/`M4A `)
+ * tanpa encoding ulang, lengkap dengan bukti SHA-256 per paket (`sift-audio-packets-v1`).
+ */
+export async function extractMp4AudioTrack(mp4Bytes: Uint8Array, requestedStreamIndex?: number | null): Promise<ExtractedAudioTrack> {
+  if (mp4Bytes.length < 16 || !looksLikeMedia(mp4Bytes, false)) {
+    throw new SiftFailure('E_AUDIO_UNAVAILABLE', 'Source file is not a valid MP4.');
+  }
+  const view = new DataView(mp4Bytes.buffer, mp4Bytes.byteOffset, mp4Bytes.byteLength);
+  const topBoxes = readChildBoxes(mp4Bytes, view, 0, mp4Bytes.byteLength);
+  if (topBoxes.some((b) => b.type === 'moof')) {
+    throw new SiftFailure('E_AUDIO_UNVERIFIED', 'Fragmented MP4 is not supported for browser stream copy.');
+  }
+  const moov = topBoxes.find((b) => b.type === 'moov');
+  if (!moov) throw new SiftFailure('E_AUDIO_UNAVAILABLE', 'MP4 moov box not found.');
+  const moovChildren = readChildBoxes(mp4Bytes, view, moov.start + moov.headerSize, moov.end);
+  const mvhd = moovChildren.find((b) => b.type === 'mvhd');
+  if (!mvhd) throw new SiftFailure('E_AUDIO_UNVERIFIED', 'MP4 mvhd box not found.');
+
+  interface AudioTrakEntry {
+    stream_index: number;
+    default: boolean;
+    trakBox: Mp4Box;
+    codec: string;
+    sampleRateHz: number | null;
+    channels: number | null;
+    durationS: number | null;
+    stsc: Mp4Box;
+    stsz: Mp4Box;
+    chunkBox: Mp4Box;
+  }
+
+  const audioTraks: AudioTrakEntry[] = [];
+  let streamIdx = -1;
+  for (const trak of moovChildren) {
+    if (trak.type !== 'trak') continue;
+    streamIdx += 1;
+    const trakChildren = readChildBoxes(mp4Bytes, view, trak.start + trak.headerSize, trak.end);
+    const tkhd = trakChildren.find((b) => b.type === 'tkhd');
+    const mdia = trakChildren.find((b) => b.type === 'mdia');
+    if (!mdia) continue;
+    const mdiaChildren = readChildBoxes(mp4Bytes, view, mdia.start + mdia.headerSize, mdia.end);
+    const hdlr = mdiaChildren.find((b) => b.type === 'hdlr');
+    if (!hdlr || hdlr.start + hdlr.headerSize + 12 > hdlr.end) continue;
+    if (readFourCC(mp4Bytes, hdlr.start + hdlr.headerSize + 8) !== 'soun') continue;
+    const mdhd = mdiaChildren.find((b) => b.type === 'mdhd');
+    const { durationS: mdhdDuration, timescale } = mdhd ? parseMdhd(view, mdhd) : { durationS: null, timescale: 0 };
+    const minf = mdiaChildren.find((b) => b.type === 'minf');
+    const minfChildren = minf ? readChildBoxes(mp4Bytes, view, minf.start + minf.headerSize, minf.end) : [];
+    const stbl = minfChildren.find((b) => b.type === 'stbl');
+    const stblChildren = stbl ? readChildBoxes(mp4Bytes, view, stbl.start + stbl.headerSize, stbl.end) : [];
+    const stsd = stblChildren.find((b) => b.type === 'stsd');
+    const stsc = stblChildren.find((b) => b.type === 'stsc');
+    const stsz = stblChildren.find((b) => b.type === 'stsz');
+    const chunkBox = stblChildren.find((b) => b.type === 'stco' || b.type === 'co64');
+    const stts = stblChildren.find((b) => b.type === 'stts');
+    if (!stsd || !stsc || !stsz || !chunkBox) continue;
+
+    let codec = '';
+    let channels: number | null = null;
+    let sampleRateHz: number | null = null;
+    if (stsd.start + stsd.headerSize + 36 <= stsd.end) {
+      const entryStart = stsd.start + stsd.headerSize + 8;
+      codec = normalizeCodec(readFourCC(mp4Bytes, entryStart + 4));
+      const ch = view.getUint16(entryStart + 24, false);
+      const sr = Math.round(view.getUint32(entryStart + 32, false) / 65536);
+      channels = ch > 0 ? ch : null;
+      sampleRateHz = sr > 0 ? sr : null;
+    }
+    const timing = stts ? parseStts(view, stts, timescale) : null;
+    const tk = tkhd ? parseTkhd(view, tkhd) : { enabled: true };
+    audioTraks.push({
+      stream_index: streamIdx,
+      default: tk.enabled,
+      trakBox: trak,
+      codec,
+      sampleRateHz,
+      channels,
+      durationS: timing?.durationS ?? mdhdDuration,
+      stsc,
+      stsz,
+      chunkBox,
+    });
+  }
+
+  if (audioTraks.length === 0) throw new SiftFailure('E_NO_AUDIO', 'MP4 has no audio track.');
+  const chosen = selectAudioStream(audioTraks, requestedStreamIndex);
+  const container = AUDIO_CONTAINERS[chosen.codec];
+  if (!container || container.ext !== 'm4a') {
+    throw new SiftFailure('E_AUDIO_FORMAT', `Codec ${chosen.codec || 'unknown'} is not supported for browser stream copy.`);
+  }
+
+  const sampleSizes = parseStszSampleSizes(view, chosen.stsz);
+  const stscEntries = parseStsc(view, chosen.stsc);
+  const { offsets, is64, tableStart } = parseChunkOffsets(view, chosen.chunkBox);
+  if (!sampleSizes || sampleSizes.length === 0 || stscEntries.length === 0 || offsets.length === 0) {
+    throw new SiftFailure('E_AUDIO_UNVERIFIED', 'Incomplete audio sample tables in MP4.');
+  }
+
+  // Kumpulkan byte tiap chunk dan paket audio secara exact (tanpa re-encode).
+  const chunkSlices: Uint8Array[] = [];
+  const packets: Uint8Array[] = [];
+  let sampleCursor = 0;
+  let totalAudioBytes = 0;
+  let stscIdx = 0;
+
+  for (let chunkNum = 1; chunkNum <= offsets.length; chunkNum++) {
+    while (stscIdx + 1 < stscEntries.length && stscEntries[stscIdx + 1].firstChunk <= chunkNum) {
+      stscIdx += 1;
+    }
+    const count = stscEntries[stscIdx].samplesPerChunk;
+    const startOffset = offsets[chunkNum - 1];
+    let chunkSize = 0;
+    const chunkPacketSizes: number[] = [];
+    for (let s = 0; s < count && sampleCursor < sampleSizes.length; s++) {
+      const sz = sampleSizes[sampleCursor++];
+      chunkSize += sz;
+      chunkPacketSizes.push(sz);
+    }
+    if (chunkSize === 0 && sampleCursor >= sampleSizes.length) break;
+    if (startOffset + chunkSize > mp4Bytes.byteLength) {
+      throw new SiftFailure('E_AUDIO_UNVERIFIED', 'Audio chunk extends beyond MP4 boundary.');
+    }
+    const chunkData = mp4Bytes.subarray(startOffset, startOffset + chunkSize);
+    chunkSlices.push(chunkData);
+    let inner = 0;
+    for (const sz of chunkPacketSizes) {
+      packets.push(chunkData.subarray(inner, inner + sz));
+      inner += sz;
+    }
+    totalAudioBytes += chunkSize;
+  }
+
+  if (sampleCursor !== sampleSizes.length || packets.length === 0) {
+    throw new SiftFailure('E_AUDIO_UNVERIFIED', 'Audio sample table mismatch.');
+  }
+
+  // Rakit kontainer M4A: `ftyp` (M4A ) + `moov` (mvhd + cloned trak) + `mdat` (header + chunk data).
+  const ftypBody = new Uint8Array(20);
+  const ftypText = 'M4A \x00\x00\x00\x00M4A mp42isom';
+  for (let i = 0; i < ftypText.length; i++) ftypBody[i] = ftypText.charCodeAt(i);
+  const ftyp = makeBox('ftyp', ftypBody);
+
+  const mvhdCopy = mp4Bytes.slice(mvhd.start, mvhd.end);
+  const trakCopy = mp4Bytes.slice(chosen.trakBox.start, chosen.trakBox.end);
+  const moovDraft = makeBox('moov', concatUint8Arrays([mvhdCopy, trakCopy]));
+
+  const mdatDataStart = ftyp.byteLength + moovDraft.byteLength + 8;
+  const relTableStart = tableStart - chosen.trakBox.start;
+  const trakView = new DataView(trakCopy.buffer, trakCopy.byteOffset, trakCopy.byteLength);
+  let running = 0;
+  for (let i = 0; i < chunkSlices.length; i++) {
+    const newOff = mdatDataStart + running;
+    if (is64) writeUint64(trakView, relTableStart + i * 8, newOff);
+    else trakView.setUint32(relTableStart + i * 4, newOff, false);
+    running += chunkSlices[i].byteLength;
+  }
+
+  // Perbarui `moov` setelah `trakCopy` memiliki offset chunk baru.
+  const moovFinal = makeBox('moov', concatUint8Arrays([mvhdCopy, trakCopy]));
+  const mdat = makeBox('mdat', concatUint8Arrays(chunkSlices));
+  const outBytes = concatUint8Arrays([ftyp, moovFinal, mdat]);
+  const packetSha256 = await computePacketDigest(packets);
+
+  const roundedDur = chosen.durationS !== null ? Math.round(chosen.durationS * 1000) / 1000 : null;
+  const bitrateBps =
+    chosen.durationS !== null && chosen.durationS > 0 ? Math.round((totalAudioBytes * 8) / chosen.durationS) : null;
+  const sampleCount =
+    chosen.sampleRateHz !== null && chosen.durationS !== null && chosen.durationS > 0
+      ? Math.round(chosen.sampleRateHz * chosen.durationS)
+      : null;
+
+  return {
+    bytes: outBytes,
+    ext: container.ext,
+    mime: container.mime,
+    streamIndex: chosen.stream_index,
+    codec: chosen.codec,
+    sampleRateHz: chosen.sampleRateHz,
+    channels: chosen.channels,
+    channelLayout: channelLayoutFor(chosen.channels),
+    durationS: roundedDur,
+    bitrateBps,
+    packetCount: packets.length,
+    packetSha256,
+    sampleCount,
+    multipleDefaults: audioTraks.filter((t) => t.default).length > 1,
+  };
+}
+
 /** Cocokkan entri riwayat dengan permintaan saat ini (format, kualitas, audio, penamaan, indeks foto, dan source_verified). */
 export function matchesHistoryEntry(
   entry: SiftHistoryEntry,
@@ -1440,7 +2114,26 @@ export function matchesHistoryEntry(
   if (entry.naming !== opts.naming) return false;
   if (wantedFormat === 'mp4') {
     if (entry.quality !== opts.quality) return false;
+    if (opts.quality === 'hd' && Boolean(entry.hd_strict) !== Boolean(opts.hdStrict)) return false;
     if (opts.quality === 'source' && entry.integrity_status !== 'source_verified') return false;
+  }
+  if (wantedFormat === 'audio' || wantedFormat === 'mp3') {
+    const reqSource = opts.audioSource ?? 'auto';
+    const effSource =
+      wantedFormat === 'audio'
+        ? reqSource === 'provider'
+          ? 'provider'
+          : 'video'
+        : reqSource === 'video'
+          ? 'video'
+          : 'provider';
+    const entrySource = entry.audio_source ?? entry.audio_fidelity?.source ?? (wantedFormat === 'mp3' ? 'provider' : 'video');
+    const normalizedEntrySource = entrySource === 'embedded' ? 'video' : entrySource;
+    if (normalizedEntrySource !== effSource) return false;
+    if (effSource === 'video') {
+      if (entry.quality !== opts.quality) return false;
+      if ((entry.audio_track ?? null) !== (opts.audioTrack ?? null)) return false;
+    }
   }
   if (wantedFormat === 'photo') {
     if (entry.with_audio !== opts.withAudio) return false;
@@ -1458,7 +2151,16 @@ export function matchesHistoryEntry(
 }
 
 export function previewOptionsKey(input: string, opts: SiftOptions): string {
-  return JSON.stringify([input.trim(), opts.format, opts.quality, opts.naming, opts.withAudio]);
+  return JSON.stringify([
+    input.trim(),
+    opts.format,
+    opts.quality,
+    opts.naming,
+    opts.withAudio,
+    opts.audioSource ?? 'auto',
+    opts.audioTrack ?? null,
+    Boolean(opts.hdStrict),
+  ]);
 }
 
 export function filterHistory(entries: readonly SiftHistoryEntry[], search: string, format: SiftFormatFilter): SiftHistoryEntry[] {
@@ -1508,6 +2210,18 @@ const VALID_WARNINGS: ReadonlySet<string> = new Set<SiftWarning>([
   'POTENTIAL_FREEZE',
   'MULTIPLE_TIKTOKIO_HD',
   'VISUAL_ALIGNMENT_LIMITED',
+  'HD_PROVIDER_DISABLED',
+  'HD_LABEL_MISMATCH',
+  'HD_ALTERNATE_SOURCE',
+  'HD_BELOW_TARGET',
+  'HD_SCAN_LIMITED',
+  'HD_REUSED_SNAPSHOT',
+  'AUDIO_MULTIPLE_DEFAULTS',
+  'AUDIO_SCAN_LIMITED',
+  'AUDIO_PROVIDER_SEPARATE',
+  'AUDIO_TRANSCODED',
+  'AUDIO_PARAMETERS_CHANGED',
+  'AUDIO_REUSED_SNAPSHOT',
 ]);
 const VALID_VISUAL_HD_STATUS: ReadonlySet<string> = new Set<SiftVisualHdStatus>([
   'available',
@@ -1522,6 +2236,35 @@ const VALID_VISUAL_RELATION: ReadonlySet<string> = new Set<SiftVisualSourceRelat
   'same_bytes',
   'different_bytes',
   'unknown',
+]);
+const VALID_HD_STATUS: ReadonlySet<string> = new Set<SiftHdSelectionStatus>([
+  'pending',
+  'preferred_verified',
+  'alternate_verified',
+  'below_hd',
+  'no_audio',
+  'partial',
+]);
+const VALID_HD_SCOPE: ReadonlySet<string> = new Set<SiftHdScope>([
+  'pending',
+  'filtered',
+  'out_of_scope',
+  'disabled',
+  'available',
+  'unavailable',
+  'provider_failed',
+]);
+const VALID_AUDIO_STATUS: ReadonlySet<string> = new Set<SiftAudioEvidenceStatus>([
+  'pending',
+  'complete',
+  'offset_warning',
+  'limited',
+  'missing',
+  'truncated',
+  'invalid',
+  'packet_identical',
+  'decoded_identical',
+  'transcoded',
 ]);
 
 export function parseHistory(raw: string | null): SiftHistoryEntry[] {
@@ -1539,7 +2282,7 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         typeof e.canonical_url !== 'string' ||
         typeof e.filename !== 'string' ||
         typeof e.sha256 !== 'string' ||
-        (e.format !== 'mp4' && e.format !== 'mp3' && e.format !== 'photo')
+        (e.format !== 'mp4' && e.format !== 'audio' && e.format !== 'mp3' && e.format !== 'photo')
       ) {
         continue;
       }
@@ -1634,7 +2377,19 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         author: typeof e.author === 'string' ? e.author : '',
         media_type: e.media_type === 'photo' ? 'photo' : 'video',
         format: e.format,
-        variant: e.variant ?? (e.format === 'photo' ? 'photo_album' : e.format === 'mp3' ? 'audio' : 'mp4_nowm'),
+        ...(typeof e.extension === 'string' ? { extension: e.extension } : {}),
+        ...(typeof e.source_history_id === 'number' && Number.isInteger(e.source_history_id) && e.source_history_id > 0
+          ? { source_history_id: e.source_history_id }
+          : {}),
+        ...(e.audio_source === 'auto' || e.audio_source === 'video' || e.audio_source === 'provider'
+          ? { audio_source: e.audio_source }
+          : {}),
+        ...(typeof e.audio_track === 'number' && Number.isInteger(e.audio_track) && e.audio_track >= 0
+          ? { audio_track: e.audio_track }
+          : {}),
+        ...(typeof e.hd_strict === 'boolean' ? { hd_strict: e.hd_strict } : {}),
+        variant:
+          e.variant ?? (e.format === 'photo' ? 'photo_album' : e.format === 'mp3' || e.format === 'audio' ? 'audio' : 'mp4_nowm'),
         filename: e.filename,
         bytes: typeof e.bytes === 'number' && Number.isFinite(e.bytes) ? e.bytes : 0,
         sha256: e.sha256,
@@ -1653,6 +2408,19 @@ export function parseHistory(raw: string | null): SiftHistoryEntry[] {
         ...(selectedCandidateId ? { selected_candidate_id: selectedCandidateId } : {}),
         ...(recommendedCandidateId ? { recommended_candidate_id: recommendedCandidateId } : {}),
         ...(visualComparison ? { visual_comparison: visualComparison } : {}),
+        ...(e.hd_selection &&
+        typeof e.hd_selection === 'object' &&
+        e.hd_selection.policy_version === 2 &&
+        VALID_HD_STATUS.has(e.hd_selection.status) &&
+        VALID_HD_SCOPE.has(e.hd_selection.tiktokio_hd)
+          ? { hd_selection: { ...e.hd_selection, site_reference_status: 'not_checked' as const } }
+          : {}),
+        ...(e.audio_fidelity &&
+        typeof e.audio_fidelity === 'object' &&
+        (e.audio_fidelity.source === 'embedded' || e.audio_fidelity.source === 'provider') &&
+        VALID_AUDIO_STATUS.has(e.audio_fidelity.status)
+          ? { audio_fidelity: e.audio_fidelity }
+          : {}),
         ...(aliases && aliases.length > 0 ? { aliases } : {}),
         ...(avSync ? { av_sync: avSync } : {}),
         ...(frameIntegrity ? { frame_integrity: frameIntegrity } : {}),
@@ -1737,8 +2505,12 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_GEO: 'This post is not available in the provider’s region.',
     E_NOT_FOUND: 'The provider could not find this post.',
     E_SLIDESHOW: 'Photo slideshows are not supported in this mode.',
-    E_NO_AUDIO: 'No separate audio track for this post.',
-    E_QUALITY: 'Could not verify a watermark-free MP4 stream for Source Fidelity.',
+    E_NO_AUDIO: 'No usable audio track for this post.',
+    E_QUALITY: 'Could not verify a watermark-free MP4 stream.',
+    E_HD_UNAVAILABLE: 'TikTokio HD is unavailable in the browser (TikWM only). Turn off Require TikTokio HD or use the CLI.',
+    E_AUDIO_UNAVAILABLE: 'Could not verify an audio stream for extraction. Try again.',
+    E_AUDIO_UNVERIFIED: 'Audio evidence is incomplete or fragmented MP4 is unsupported for browser stream copy.',
+    E_AUDIO_FORMAT: 'Browser cannot transcode this codec to MP3. Choose Original audio (stream copy) or Provider soundtrack.',
     E_INTEGRITY: 'SHA-256 verification failed for the output file.',
     E_COMPARISON_STALE: 'This comparison session or candidate expired. Run Compare again.',
     E_VISUAL_LIMIT: 'Inspection limit reached or frame could not be decoded. Try another position.',
@@ -1758,8 +2530,12 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_GEO: 'Postingan ini tidak tersedia di wilayah penyedia.',
     E_NOT_FOUND: 'Penyedia tidak menemukan postingan ini.',
     E_SLIDESHOW: 'Slideshow foto tidak didukung pada mode ini.',
-    E_NO_AUDIO: 'Postingan ini tidak punya trek audio terpisah.',
-    E_QUALITY: 'Tidak dapat memverifikasi stream MP4 tanpa watermark untuk Source Fidelity.',
+    E_NO_AUDIO: 'Postingan ini tidak punya trek audio yang dapat dipakai.',
+    E_QUALITY: 'Tidak dapat memverifikasi stream MP4 tanpa watermark.',
+    E_HD_UNAVAILABLE: 'TikTokio HD tidak tersedia di browser (TikWM saja). Matikan Wajib TikTokio HD atau gunakan CLI.',
+    E_AUDIO_UNAVAILABLE: 'Trek audio tidak dapat diverifikasi untuk diekstrak. Coba lagi.',
+    E_AUDIO_UNVERIFIED: 'Bukti audio tidak lengkap atau MP4 terfragmentasi belum didukung di browser.',
+    E_AUDIO_FORMAT: 'Browser tidak dapat mengonversi codec ini ke MP3. Pilih Audio asli (salin trek) atau soundtrack Provider.',
     E_INTEGRITY: 'Verifikasi SHA-256 gagal untuk berkas hasil.',
     E_COMPARISON_STALE: 'Sesi perbandingan atau kandidat sudah kedaluwarsa. Jalankan Bandingkan lagi.',
     E_VISUAL_LIMIT: 'Batas inspeksi tercapai atau frame tidak dapat didekode. Coba posisi lain.',
