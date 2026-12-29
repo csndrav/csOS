@@ -8,8 +8,6 @@ import {
 
 describe('deskActivity', () => {
   it('maps commit messages to matching project ids or null for general site commits', () => {
-    expect(detectProjectId('update Sift to Basalt 1.5.0')).toBe('sift');
-    expect(detectProjectId('update Chop to Slice 2.0-beta.1')).toBe('chop');
     expect(detectProjectId('refine Vertex risk curve')).toBe('vertex');
     expect(detectProjectId('fix LocalKey entropy check')).toBe('localkey');
     expect(detectProjectId('improve IdeaVault mind map')).toBe('ideavault');
@@ -24,7 +22,7 @@ describe('deskActivity', () => {
           sha: '1111111abcdef',
           html_url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
           commit: {
-            message: 'update Sift to Basalt 1.6.0\n\nDetails line',
+            message: 'update Calculator parser\n\nDetails line',
             author: { date: '2026-12-24T04:00:00Z' },
           },
         },
@@ -33,7 +31,7 @@ describe('deskActivity', () => {
           sha: '2222222abcdef',
           html_url: 'https://example.com/evil',
           commit: {
-            message: 'fix Chop batch export',
+            message: 'fix LocalKey entropy check',
             committer: { date: '2026-12-24T02:00:00Z' },
           },
         },
@@ -52,13 +50,13 @@ describe('deskActivity', () => {
     expect(items[0]).toEqual({
       sha: '1111111abcdef',
       shortSha: '1111111',
-      message: 'update Sift to Basalt 1.6.0',
+      message: 'update Calculator parser',
       dateIso: '2026-12-24T04:00:00Z',
       url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
-      projectId: 'sift',
+      projectId: 'calculator',
     });
     expect(items[1].url).toBe('https://github.com/csndrav/csOS/commit/2222222abcdef');
-    expect(items[1].projectId).toBe('chop');
+    expect(items[1].projectId).toBe('localkey');
   });
 
   it('formats relative times in English and Indonesian without dashes', () => {

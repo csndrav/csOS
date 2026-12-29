@@ -1,5 +1,5 @@
 import { Glyph, ProjectTile } from './ProjectTile';
-import { entriesForFolder, type WorkspaceFolder } from './tools';
+import { itemsForFolder, type WorkspaceFolder } from './tools';
 import '../styles/workspace-folder.css';
 
 export function WorkspaceFolderFace({ kind }: { kind: WorkspaceFolder }) {
@@ -33,14 +33,13 @@ export function FolderIcon({ kind }: { kind: WorkspaceFolder }) {
       />
     );
   }
-  const entries = entriesForFolder(kind);
+  const items = itemsForFolder(kind);
   return (
     <span className="folder-grid" aria-hidden>
       {[0, 1, 2, 3].map((i) => {
-        const entry = entries[i];
-        if (!entry) return <span key={i} className="folder-slot" />;
-        const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
-        return <ProjectTile key={id} id={id} size={44} />;
+        const item = items[i];
+        if (!item) return <span key={i} className="folder-slot" />;
+        return <ProjectTile key={item.id} id={item.id} size={44} />;
       })}
     </span>
   );

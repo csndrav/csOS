@@ -19,7 +19,7 @@ Bayangkan objek keramik matte yang dipoles halus di bawah cahaya pagi berkabut �
 
 ## 2. Color Palette & Roles
 
-Palet menyeimbangkan biru-abu mineral (*ceramic slate*) dengan aksen **Slate Iris** (`--paper-accent`) untuk kontrol utama dan **Terracotta Clay** (`--rose-clay`) untuk stempel Chop/Sift serta peringatan risiko.
+Palet menyeimbangkan biru-abu mineral (*ceramic slate*) dengan aksen **Slate Iris** (`--paper-accent`) untuk kontrol utama dan **Terracotta Clay** (`--rose-clay`) untuk peringatan risiko.
 
 ### A. Token Utama & Home (`globals.css`, `suite.css`)
 
@@ -36,7 +36,7 @@ Palet menyeimbangkan biru-abu mineral (*ceramic slate*) dengan aksen **Slate Iri
 | `--paper-ink-3` | `#58687f` | `#8a9ab3` | 5.24:1 / 6.28:1 | Caption, marginalia, meta (`4.83` / `5.65` di atas `--paper-surface`) |
 | `--paper-accent` | `#465678` | `#b8c9e8` | 6.77:1 / 10.72:1 | **Slate Iris**: CTA primer, tab aktif, tombol fokus, slider |
 | `--paper-accent-ink` | `#f7f9fc` | `#131720` | 6.96:1 / 10.72:1 | Teks di atas `--paper-accent` |
-| `--rose-clay` | `#8f4a43` | `#f2ada4` | 6.00:1 / 9.64:1 | **Terracotta Clay**: stempel Chop/Sift, batas risiko > 5% di Vertex |
+| `--rose-clay` | `#8f4a43` | `#f2ada4` | 6.00:1 / 9.64:1 | **Terracotta Clay**: batas risiko > 5% di Vertex |
 | `--signal` | `#1d7258` | `#84d6b8` | 5.38:1 / 10.50:1 | Hijau mineral untuk worker ready & entropi kuat |
 
 ### B. Desktop Tools, Lanskap & Tangga Tonal (`tools.css`, `workspace-folder.css`, `palette.ts`)
@@ -58,7 +58,6 @@ Target nilai sinkron untuk `MIST` di `src/tools/palette.ts` (seluruh 12 pengecek
 ### C. Sub-Tema Khusus Tool (Terisolasi per Jendela)
 
 - **IdeaVault (`[data-win='ideavault']`)**: Memakai sistem Material 3 dari `src/tools/ideavaultTheme.ts` (`light-dark()`) dengan `IV_SHAPE`: `field: 28px`, `card: 16px`, `chip: 8px`, `fab: 16px`, `sheet: 28px`; state layer: `hover 8%`, `focus 10%`, `pressed 10%`.
-- **Chop & Sift (`:is([data-win='chop'], [data-win='sift'])`)**: Memakai aksen `--rose-clay` (`#8f4a43` / `#f2ada4`) sebagai tinta stempel, dengan varian soft `rgba(143, 74, 67, 0.12)` (L) / `rgba(242, 173, 164, 0.16)` (D).
 - **LocalKey, Calculator, Vertex**: Mengikuti tangga tonal `--mist-1 / 2 / 3` dan `--paper-accent` (*Slate Iris*).
 
 ---
@@ -67,7 +66,7 @@ Target nilai sinkron untuk `MIST` di `src/tools/palette.ts` (seluruh 12 pengecek
 
 Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/index.html` (tanpa menambah beban jaringan baru):
 
-- **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 6 tool.
+- **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 4 tool.
 - **Poetic Accent (`--font-serif`)**: `'Fraunces', Georgia, serif` (italic/soft) khusus kalimat sapaan, kutipan marginalia, dan catatan artikel *Dossier* — agar sisi editorial manusiawi `csOS` tetap terasa.
 - **Mono & Data (`--font-mono`)**: `'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) khusus kode, password, ekspresi/fungsi matematika, shortcut keyboard, nama file, dan nilai teknis mentah. Label UI, tanggal jam (`/tools/`), eyebrow, badge, dan metadata memakai `Bricolage Grotesque` (`--font-body`).
 
@@ -186,5 +185,5 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 ### Checklist Penyelarasan Kode (Saat Diterapkan ke `src/`)
 1. Sinkronkan `src/tools/palette.ts` (`MIST`) dengan tabel §2B, lalu jalankan `npx vitest run src/tools/palette.test.ts`.
 2. Selaraskan `--paper-*`, `--mist-*`, `--glyph-*`, `--tw-*`, dan `--icon-bg` secara serempak di `src/styles/globals.css`, `src/styles/tools.css`, dan `src/styles/workspace-folder.css` (hindari drift antara `globals.css` dan `palette.ts`).
-3. Terapkan sudut konsentris (`28px` panel panggung, `26px` `.tool-window`, `18–20px` kartu dalam) serta aksen `--rose-clay` pada Chop/Sift di `src/styles/suite.css` dan `src/styles/tools.css`.
+3. Terapkan sudut konsentris (`28px` panel panggung, `26px` `.tool-window`, `18–20px` kartu dalam) di `src/styles/suite.css` dan `src/styles/tools.css`.
 4. Verifikasi penuh lewat `npm run check` (`lint` + `test` + `build`).

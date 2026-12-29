@@ -12,15 +12,10 @@ import {
   zipUrl,
 } from './projects';
 import {
-  entriesForFolder,
   isRunnable,
   itemsForFolder,
-  itemsForSubfolder,
   runnableById,
   runnables,
-  subfolderById,
-  subfolders,
-  subfoldersForFolder,
   workspaceFolders,
 } from './tools';
 
@@ -31,16 +26,15 @@ test('search matches name, tagline, domain, or highlights, ignoring case', () =>
   expect(names('PASSWORD')).toEqual(['LocalKey']);
   expect(names('security')).toEqual(['LocalKey']);
   expect(names('mind map')).toEqual(['IdeaVault']);
-  expect(names('webp')).toEqual(['Chop']);
 });
 
 test('search with no match is empty', () => expect(names('xyz')).toEqual([]));
 
 test('blank search lists every project', () => expect(names('  ')).toEqual(projects.map((p) => p.name)));
 
-test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator, Chop and Sift in otherProjects', () => {
+test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator in otherProjects', () => {
   expect(featuredProjects.map((p) => p.id)).toEqual(['localkey', 'ideavault']);
-  expect(otherProjects.map((p) => p.id)).toEqual(['calculator', 'chop', 'sift']);
+  expect(otherProjects.map((p) => p.id)).toEqual(['calculator']);
 });
 
 test('heroProjects caps featured hero slots and maps each pillar to its tool', () => {
@@ -52,7 +46,7 @@ test('heroProjects caps featured hero slots and maps each pillar to its tool', (
   ]);
   expect(filterProjectsByPillar(projects, 'all')).toHaveLength(projects.length);
   expect(filterProjectsByPillar(projects, 'focus').map((p) => p.id)).toEqual(['localkey']);
-  expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault', 'chop', 'sift']);
+  expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault']);
   expect(filterProjectsByPillar(projects, 'math').map((p) => p.id)).toEqual(['calculator']);
 });
 
@@ -98,35 +92,10 @@ test('IdeaVault is listed, points at its repo, and installs without dependencies
   expect(iv.install.unix).toContain('python3 idea.py add');
 });
 
-test('Sift is listed in Projects, runs locally, and points at csndrav/sift', () => {
-  const sift = projects.find((p) => p.id === 'sift')!;
-  expect(sift).toBeDefined();
-  expect(sift.pillar).toBe('system');
-  expect(sift.featuredInHero).toBe(false);
-  expect(sift.demoUrl).toBeNull();
-  expect(repoUrl(sift)).toBe('https://github.com/csndrav/sift');
-  expect(isRunnable('sift')).toBe(true);
-});
-
-test('Chop is listed in Projects, runs locally, and points at csndrav/chop', () => {
-  const chop = projects.find((p) => p.id === 'chop')!;
-  expect(chop).toBeDefined();
-  expect(chop.pillar).toBe('system');
-  expect(chop.featuredInHero).toBe(false);
-  expect(chop.featured).toBe(false);
-  expect(chop.demoUrl).toBeNull();
-  expect(readmeUrl(chop)).toBe('https://raw.githubusercontent.com/csndrav/chop/main/README.md');
-  expect(zipUrl(chop)).toBe('https://github.com/csndrav/chop/archive/refs/heads/main.zip');
-  expect(repoUrl(chop)).toBe('https://github.com/csndrav/chop');
-  expect(chop.install.windows).toContain('requirements.txt');
-  expect(chop.install.unix).toContain('python3 main.py');
-});
-
 test('projects that are also Tools can run here', () => {
   expect(isRunnable('localkey')).toBe(true);
   expect(isRunnable('calculator')).toBe(true);
   expect(isRunnable('ideavault')).toBe(true);
-  expect(isRunnable('chop')).toBe(true);
   expect(isRunnable('vertex')).toBe(true);
   expect(isRunnable('nope')).toBe(false);
   for (const p of projects) expect(isRunnable(p.id)).toBe(true);
@@ -152,57 +121,16 @@ test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Too
   });
 });
 
-test('Media Tools subfolder nests inside Python Tools and holds Chop and Sift', () => {
-  expect(subfolders.map((s) => s.id)).toEqual(['media']);
-  expect(subfolderById('media')).toEqual({
-    id: 'media',
-    name: 'Media Tools',
-    tagline: 'Resize images, stamp them, and save clips.',
-    parent: 'tools',
-  });
-  expect(subfoldersForFolder('tools').map((s) => s.id)).toEqual(['media']);
-  expect(subfoldersForFolder('models')).toEqual([]);
-  expect(itemsForSubfolder('media').map((r) => r.id)).toEqual(['chop', 'sift']);
-  expect(entriesForFolder('tools').map((e) => (e.kind === 'app' ? e.item.id : `sub:${e.folder.id}`))).toEqual([
-    'localkey',
-    'calculator',
-    'ideavault',
-    'sub:media',
-  ]);
-  expect(runnableById('chop')).toEqual({
-    id: 'chop',
-    name: 'Chop',
-    version: 'Slice 2.0-beta.1',
-    tagline: 'Verified multi-format image compression, resize, and marks.',
-    folder: 'tools',
-    subfolder: 'media',
-    size: { w: 540, h: 720 },
-  });
-  expect(runnableById('sift')).toEqual({
-    id: 'sift',
-    name: 'Sift',
-    version: 'Basalt 2.0',
-    tagline: 'Save a public TikTok video, photo post, or audio.',
-    folder: 'tools',
-    subfolder: 'media',
-    size: { w: 520, h: 720 },
-  });
-});
-
 test('each tool and catalog project carries its official named version', () => {
   expect(runnables.map((r) => [r.id, r.version])).toEqual([
     ['localkey', 'Chipper 1.1'],
     ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
-    ['chop', 'Slice 2.0-beta.1'],
-    ['sift', 'Basalt 2.0'],
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([
     ['localkey', 'Chipper 1.1'],
     ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
-    ['chop', 'Slice 2.0-beta.1'],
-    ['sift', 'Basalt 2.0'],
   ]);
 });

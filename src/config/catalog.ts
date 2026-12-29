@@ -1,7 +1,7 @@
 export type FolderId = 'models' | 'math' | 'notes' | 'utilities';
 export type WorkspaceFolderId = 'projects' | 'tools' | 'models';
 export type CatalogTag = 'All' | 'Models' | 'Math' | 'Systems' | 'Security';
-export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex' | 'calculator' | 'chop' | 'sift';
+export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex' | 'calculator';
 
 export interface PresetDef {
   id: string;
@@ -92,7 +92,7 @@ export const CATALOG_FOLDERS: readonly FolderDef[] = [
     id: 'utilities',
     workspaceFolder: 'tools',
     label: 'Utilities',
-    description: 'Offline password auditing and batch WebP image processing.',
+    description: 'Offline password generation and entropy auditing.',
   },
 ];
 
@@ -284,46 +284,6 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
     ],
     noteSlug: 'zero-eval-expression-parser',
     repoUrl: 'https://github.com/csndrav/calculator',
-    featuredInStage: false,
-  },
-  {
-    id: 'chop',
-    indexNum: '05',
-    title: 'Chop',
-    tagline: 'Adaptive WebP compression, batch resize, and watermarks in the browser.',
-    summary:
-      'Compresses JPG, PNG, BMP, and WebP batches using verified Visual (SSIM/PSNR) or pixel-exact Lossless search, manual quality, EXIF handling, collision checks, and STORE ZIP export.',
-    architecture: 'Isolated Pillow + lazy NumPy Pyodide Worker with MemFS cleanup and Transferable ArrayBuffer outputs.',
-    runtime: 'Python / Pillow Worker',
-    tags: ['Systems'],
-    folder: 'utilities',
-    workspaceFolder: 'tools',
-    hasLabTool: true,
-    defaultPresetId: 'web-editorial',
-    presets: [
-      {
-        id: 'web-editorial',
-        label: 'Web 1600px · Q84',
-        params: { width: 1600, quality: 84 },
-      },
-    ],
-    repoUrl: 'https://github.com/csndrav/chop',
-    featuredInStage: false,
-  },
-  {
-    id: 'sift',
-    indexNum: '06',
-    title: 'Sift',
-    tagline: 'Save a public TikTok video, photo post, or MP3 inside the browser.',
-    summary:
-      'Validates video, photo, and short TikTok links in Python, fetches from TikWM with polite retries, and saves MP4, verified photo albums (image or ZIP with optional audio), or original MP3 sound.',
-    architecture: 'Pyodide Worker for link rules and parsing; page-side fetch with rate limiting, image verification, ZIP packing, and a 500 MB cap.',
-    runtime: 'Python Worker + fetch',
-    tags: ['Systems'],
-    folder: 'utilities',
-    workspaceFolder: 'tools',
-    hasLabTool: true,
-    repoUrl: 'https://github.com/csndrav/sift',
     featuredInStage: false,
   },
 ];

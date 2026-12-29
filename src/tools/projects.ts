@@ -1,4 +1,4 @@
-export type ProjectId = 'localkey' | 'calculator' | 'ideavault' | 'chop' | 'sift';
+export type ProjectId = 'localkey' | 'calculator' | 'ideavault';
 export type PillarId = 'focus' | 'system' | 'math';
 
 export const PILLARS: readonly { id: PillarId; label: string }[] = [
@@ -136,84 +136,6 @@ export const projects: readonly Project[] = [
         'source .venv/bin/activate',
         'pip install -e .',
         `python3 -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
-      ].join('\n'),
-    },
-  },
-  {
-    id: 'chop',
-    name: 'Chop',
-    pillar: 'system',
-    featuredInHero: false,
-    featured: false,
-    tagline: 'Verified multi-format image compression, resize, and marks.',
-    year: '2026',
-    domain: 'Image Tool',
-    outcomeTitle: 'Verified multi-format compression, resize, and marks right in the browser.',
-    summary:
-      'Compresses JPG, PNG, BMP, and WebP files to WebP, JPEG, PNG, optional AVIF, or Auto best-size search using verified Visual (SSIM/PSNR) or pixel-exact Lossless checks, plus manual WebP quality, Editorial Seal marks, dry runs, and ZIP export.',
-    highlights: ['Auto WebP/JPG/PNG/AVIF', 'Editorial Seal & ZIP export'],
-    architectureNote:
-      'Runs processor.py, encoder.py, optimizer.py, search.py, codecs/ (WebP/JPEG/PNG/optional AVIF; JXL CLI omitted in browser), and pure-NumPy quality.py in a dedicated Pyodide worker (lazy-loading NumPy for non-legacy modes), cleaning temporary MemFS files in finally blocks and packing multi-file outputs into a STORE ZIP.',
-    previewImage: null,
-    repo: 'csndrav/chop',
-    branch: 'main',
-    version: 'Slice 2.0-beta.1',
-    language: 'Python 3.10+',
-    format: 'CLI + Web Tool',
-    demoUrl: null,
-    install: {
-      windows: [
-        'git clone https://github.com/csndrav/chop.git',
-        'cd chop',
-        'python -m pip install -r requirements.txt -r requirements-quality.txt',
-        'python main.py -i ./sample -o ./output --mode visual --effort balanced --dry-run',
-        'python main.py -i ./sample -o ./output --mode lossless --effort balanced',
-      ].join('\n'),
-      unix: [
-        'git clone https://github.com/csndrav/chop.git',
-        'cd chop',
-        'python3 -m pip install -r requirements.txt -r requirements-quality.txt',
-        'python3 main.py -i ./sample -o ./output --mode visual --effort balanced --dry-run',
-        'python3 main.py -i ./sample -o ./output --mode lossless --effort balanced',
-      ].join('\n'),
-    },
-  },
-  {
-    id: 'sift',
-    name: 'Sift',
-    pillar: 'system',
-    featuredInHero: false,
-    featured: false,
-    tagline: 'Save a public TikTok video, photo post, or audio.',
-    year: '2026',
-    domain: 'Media Tool',
-    outcomeTitle: 'Preview, pick photos, save, and track public TikTok posts.',
-    summary:
-      'Validates video, photo, and short TikTok links, previews metadata and slideshow galleries, enforces verified HD selection with measured resolution and audio evidence, extracts embedded original audio losslessly to M4A with packet SHA-256 verification (or directly from local MP4 history), compares watermark-free MP4 candidates side-by-side, detects duplicates with SHA-256 and album fingerprints, and keeps local history metadata.',
-    highlights: ['Verified HD and lossless audio', 'A/B visual and source fidelity'],
-    architectureNote:
-      'Link validation, response parsing, selection rules, HD/audio policy planning, preview fields, and naming run in Python inside a dedicated Pyodide worker; network calls, Range/ETag resume, pure ISO BMFF inspection and lossless M4A stream copy, photo verification, in-browser A/B canvas frame and synchronized video motion preview, SHA-256 hashing, ZIP packing, and history metadata (`tools.sift.history`) run in the page with a 500 MB cap.',
-    previewImage: null,
-    repo: 'csndrav/sift',
-    branch: 'main',
-    version: 'Basalt 2.0',
-    language: 'Python 3.11+',
-    format: 'CLI + Web Tool',
-    demoUrl: null,
-    install: {
-      windows: [
-        'git clone https://github.com/csndrav/sift.git',
-        'cd sift',
-        'python -m venv .venv',
-        '.\\.venv\\Scripts\\python -m pip install ".[audio]"',
-        '.\\.venv\\Scripts\\sift --web',
-      ].join('\n'),
-      unix: [
-        'git clone https://github.com/csndrav/sift.git',
-        'cd sift',
-        'python3 -m venv .venv',
-        '.venv/bin/python -m pip install ".[audio]"',
-        '.venv/bin/sift --web',
       ].join('\n'),
     },
   },

@@ -1,6 +1,6 @@
 import type { HomeLang } from '../lib/homeCopy';
 import type { PillarId, ProjectId } from './projects';
-import type { Runnable, SubfolderId, WorkspaceFolder } from './tools';
+import type { Runnable, WorkspaceFolder } from './tools';
 
 export interface ProjectCopyItem {
   tagline: string;
@@ -11,7 +11,6 @@ export interface ProjectCopyItem {
 
 export interface LabCopy {
   folders: Record<WorkspaceFolder, string>;
-  subfolders: Record<SubfolderId, { name: string; tagline: string }>;
   runnableTaglines: Record<Runnable['id'], string>;
   pillars: Record<PillarId, string>;
   projectItems: Record<ProjectId, ProjectCopyItem>;
@@ -31,8 +30,6 @@ export interface LabCopy {
     right: string;
   };
   folderModal: {
-    backAria: string;
-    backTitle: string;
     closeAria: (title: string) => string;
     closeTitle: string;
   };
@@ -77,18 +74,10 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       tools: 'Python Tools',
       models: 'Model Tools',
     },
-    subfolders: {
-      media: {
-        name: 'Media Tools',
-        tagline: 'Resize images, watermark them, and save TikTok clips.',
-      },
-    },
     runnableTaglines: {
       localkey: 'Generate passwords and passphrases offline.',
       calculator: 'Scientific calculator powered by Python.',
       ideavault: 'Jot ideas fast and turn them into Markdown.',
-      chop: 'Adaptive WebP compression, resize, and watermarks.',
-      sift: 'Save a public TikTok video, photo post, or audio.',
       vertex: 'Test ticket prices and overbooking risk.',
     },
     pillars: {
@@ -114,18 +103,6 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         summary: 'Calculates math and trigonometry live as you type in Python, with Degree and Radian modes.',
         domain: 'Math',
         format: 'Library & Web',
-      },
-      chop: {
-        tagline: 'Adaptive WebP compression, resize, and watermarks.',
-        summary: 'Compresses JPG, PNG, BMP, and WebP locally with verified Visual, Lossless, or Manual quality modes, plus text or PNG watermarks.',
-        domain: 'Images',
-        format: 'CLI & Web',
-      },
-      sift: {
-        tagline: 'Save a public TikTok video, photo post, or audio.',
-        summary: 'Saves public TikTok videos (MP4), photo albums (image or ZIP with optional audio), or original MP3 sound directly in your browser.',
-        domain: 'Media',
-        format: 'CLI & Web',
       },
     },
     presetLabels: {
@@ -153,8 +130,6 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       right: 'Slide right',
     },
     folderModal: {
-      backAria: 'Back to previous folder',
-      backTitle: 'Back',
       closeAria: (title) => `Close ${title} folder`,
       closeTitle: 'Close',
     },
@@ -197,18 +172,10 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       tools: 'Alat Python',
       models: 'Alat Model',
     },
-    subfolders: {
-      media: {
-        name: 'Alat Media',
-        tagline: 'Ubah ukuran gambar, pasang watermark, dan unduh klip TikTok.',
-      },
-    },
     runnableTaglines: {
       localkey: 'Buat password dan frasa sandi offline.',
       calculator: 'Kalkulator ilmiah dengan Python.',
       ideavault: 'Tulis ide cepat lalu rapikan jadi Markdown.',
-      chop: 'Kompres WebP adaptif, ubah ukuran, dan pasang watermark.',
-      sift: 'Unduh video, foto, atau audio TikTok publik.',
       vertex: 'Simulasi harga tiket dan risiko overbooking.',
     },
     pillars: {
@@ -234,18 +201,6 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         summary: 'Menghitung matematika dan trigonometri langsung saat mengetik di Python, dengan mode Derajat dan Radian.',
         domain: 'Matematika',
         format: 'Library & Web',
-      },
-      chop: {
-        tagline: 'Kompres WebP adaptif, ubah ukuran, dan pasang watermark.',
-        summary: 'Kompres JPG, PNG, BMP, dan WebP di perangkatmu dengan mode Visual terverifikasi, Lossless, atau Manual, plus watermark teks atau PNG.',
-        domain: 'Gambar',
-        format: 'CLI & Web',
-      },
-      sift: {
-        tagline: 'Unduh video, foto, atau audio TikTok publik.',
-        summary: 'Unduh video (MP4), album foto (gambar atau ZIP dengan audio opsional), atau audio asli (MP3) TikTok publik langsung di browser.',
-        domain: 'Media',
-        format: 'CLI & Web',
       },
     },
     presetLabels: {
@@ -273,8 +228,6 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       right: 'Geser ke kanan',
     },
     folderModal: {
-      backAria: 'Kembali ke folder sebelumnya',
-      backTitle: 'Kembali',
       closeAria: (title) => `Tutup folder ${title}`,
       closeTitle: 'Tutup',
     },

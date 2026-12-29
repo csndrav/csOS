@@ -31,8 +31,6 @@ const TOOL_KEYWORDS: readonly { id: CatalogProjectId; pattern: RegExp }[] = [
   { id: 'localkey', pattern: /\blocalkey\b|\bchipper\b|\bpassphrase\b/i },
   { id: 'ideavault', pattern: /\bideavault\b|\bneuron\b|\bmind\s?map\b/i },
   { id: 'calculator', pattern: /\bcalculator\b|\bsigma\b/i },
-  { id: 'chop', pattern: /\bchop\b|\bslice\b|\bwebp\b/i },
-  { id: 'sift', pattern: /\bsift\b|\bbasalt\b|\btiktok\b/i },
 ];
 
 export const FALLBACK_DESK_COMMITS: readonly DeskCommitItem[] = [
@@ -45,12 +43,12 @@ export const FALLBACK_DESK_COMMITS: readonly DeskCommitItem[] = [
     projectId: null,
   },
   {
-    sha: '999ce2c',
-    shortSha: '999ce2c',
-    message: 'update Sift to Basalt 1.5.0',
-    dateIso: '2026-12-24T02:46:07Z',
-    url: `https://github.com/${DESK_REPO}/commit/999ce2c`,
-    projectId: 'sift',
+    sha: '56ecbac',
+    shortSha: '56ecbac',
+    message: 'make Calculator sizing responsive across window heights',
+    dateIso: '2026-12-26T00:00:00Z',
+    url: `https://github.com/${DESK_REPO}/commit/56ecbac`,
+    projectId: 'calculator',
   },
 ];
 

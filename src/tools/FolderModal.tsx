@@ -3,7 +3,7 @@ import { Icon } from '../components/ui/Icon';
 import type { HomeLang } from '../lib/homeCopy';
 import { getLabCopy } from './labCopy';
 import { ProjectTile } from './ProjectTile';
-import type { FolderEntry, Runnable, SubfolderId } from './tools';
+import type { Runnable } from './tools';
 import type { Rect } from './windows';
 
 const OPEN_MS = 360;
@@ -41,16 +41,12 @@ export interface FolderBounds {
 interface Props {
   title: string;
   lang?: HomeLang;
-  entries: readonly FolderEntry[];
+  items: readonly Runnable[];
   originEl: HTMLElement | null;
   bounds: FolderBounds;
   reduced: boolean;
   closing: false | 'card' | 'fade';
   belowWindows?: boolean;
-  canBack?: boolean;
-  activeSubfolder?: SubfolderId | null;
-  onBack?: () => void;
-  onEnterSubfolder?: (id: SubfolderId) => void;
   onPick: (id: Runnable['id'], from: Rect) => void;
   onRequestClose: () => void;
   onExited: () => void;
@@ -59,16 +55,12 @@ interface Props {
 export function FolderModal({
   title,
   lang = 'en',
-  entries,
+  items,
   originEl,
   bounds,
   reduced,
   closing,
   belowWindows = false,
-  canBack = false,
-  activeSubfolder = null,
-  onBack,
-  onEnterSubfolder,
   onPick,
   onRequestClose,
   onExited,
@@ -79,7 +71,6 @@ export function FolderModal({
   const firstRef = useRef<HTMLButtonElement>(null);
   const anims = useRef<Animation[]>([]);
   const openedAt = useRef(0);
-  const prevSub = useRef<SubfolderId | null>(activeSubfolder);
 
   const parts = () => {
     const box = boxRef.current!;
@@ -90,10 +81,8 @@ export function FolderModal({
       card,
       label: visible(label) ? label : null,
       minis: card ? [...card.querySelectorAll<HTMLElement>('.folder-grid .app-tile')] : [],
-      subMini: activeSubfolder && card ? card.querySelector<HTMLElement>(`.folder-grid .app-tile[data-app="${activeSubfolder}"]`) : null,
       bg: box.querySelector<HTMLElement>('.fm-bg')!,
       titleEl: box.querySelector<HTMLElement>('.fm-title')!,
-      backBtn: box.querySelector<HTMLElement>('.fm-back'),
       closeBtn: box.querySelector<HTMLElement>('.fm-close')!,
       list: box.querySelector<HTMLElement>('.fm-list')!,
       rows: [...box.querySelectorAll<HTMLElement>('.fm-item')],
@@ -126,8 +115,7 @@ export function FolderModal({
         run(row, [{ opacity: 0 }, { opacity: 0 }], { duration, fill });
         return;
       }
-      // saat menutup dari subfolder, arahkan baris ke ikon mini subfolder (bukan indeks 0 kartu induk)
-      const miniEl = !isOpen && activeSubfolder ? p.subMini : p.minis[i];
+      const miniEl = p.minis[i];
       const dest: Box = miniEl
         ? miniEl.getBoundingClientRect()
         : cardBox
@@ -163,12 +151,6 @@ export function FolderModal({
       }
     });
   };
-
-  useEffect(() => {
-    if (prevSub.current === activeSubfolder) return;
-    prevSub.current = activeSubfolder;
-    if (!closing) firstRef.current?.focus({ preventScroll: true });
-  }, [activeSubfolder, closing]);
 
   const playOpen = useEffectEvent(() => {
     openedAt.current = performance.now();
@@ -236,15 +218,12 @@ export function FolderModal({
     }
     const cardBox = p.card.getBoundingClientRect();
     animateRows(p, false, CLOSE_MS, CLOSE_EASE);
-    if (p.label && !activeSubfolder) {
+    if (p.label) {
       const lb = p.label.getBoundingClientRect();
       const t = p.titleEl.getBoundingClientRect();
       run(p.titleEl, [{ transform: 'none' }, { transform: centerShift(lb, t, lb.height / t.height) }], { duration: CLOSE_MS, easing: CLOSE_EASE, fill: 'forwards' });
     } else {
       run(p.titleEl, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px) scale(0.95)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
-    }
-    if (p.backBtn) {
-      run(p.backBtn, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.65)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     }
     run(p.closeBtn, [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.65)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-out', fill: 'forwards' });
@@ -283,11 +262,6 @@ export function FolderModal({
         >
           <div className="fm-bg" aria-hidden />
           <header className="fm-head">
-            {canBack && (
-              <button type="button" className="fm-back" onClick={onBack} aria-label={copy.folderModal.backAria} title={copy.folderModal.backTitle}>
-                <Icon name="chevron-left" size={16} />
-              </button>
-            )}
             <h2 id="fm-title" className="fm-title">
               {title}
             </h2>
@@ -296,33 +270,26 @@ export function FolderModal({
             </button>
           </header>
           <ul className="fm-list">
-            {entries.map((entry, i) => {
-              const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
-              const name = entry.kind === 'app' ? entry.item.name : copy.subfolders[entry.folder.id].name;
-              const tagline = entry.kind === 'app' ? copy.runnableTaglines[entry.item.id] : copy.subfolders[entry.folder.id].tagline;
+            {items.map((item, i) => {
+              const tagline = copy.runnableTaglines[item.id];
               return (
-                <li key={id}>
+                <li key={item.id}>
                   <button
                     ref={i === 0 ? firstRef : undefined}
                     type="button"
                     className="fm-item"
-                    data-tool={entry.kind === 'app' ? entry.item.id : undefined}
-                    data-subfolder={entry.kind === 'subfolder' ? entry.folder.id : undefined}
+                    data-tool={item.id}
                     onClick={(e) => {
                       // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
                       if (closing || (e.detail > 0 && settling())) return;
-                      if (entry.kind === 'subfolder') {
-                        onEnterSubfolder?.(entry.folder.id);
-                        return;
-                      }
                       const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
-                      onPick(entry.item.id, { x: r.left, y: r.top, w: r.width, h: r.height });
+                      onPick(item.id, { x: r.left, y: r.top, w: r.width, h: r.height });
                     }}
                   >
                     <span className="fm-item-bg" aria-hidden />
-                    <ProjectTile id={id} size={48} />
+                    <ProjectTile id={item.id} size={48} />
                     <span className="fm-item-text">
-                      <span className="fm-item-name">{name}</span>
+                      <span className="fm-item-name">{item.name}</span>
                       <span className="fm-item-tagline">{tagline}</span>
                     </span>
                     <span className="fm-chev" aria-hidden>

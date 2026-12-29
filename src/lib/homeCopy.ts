@@ -340,8 +340,6 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         localkey: 'Offline password and EFF passphrase generator with exact entropy planning.',
         ideavault: 'Offline thought capture that turns rough fragments into Markdown and mind maps.',
         calculator: 'Scientific expression evaluator with its own Python parser and no eval().',
-        chop: 'Adaptive WebP compression, batch resize, and watermarks in the browser.',
-        sift: 'Save a public TikTok video, photo post, or MP3 inside the browser.',
       },
     },
     about: {
@@ -565,8 +563,6 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         localkey: 'Pembuat password dan frasa sandi EFF offline dengan hitungan entropi presisi.',
         ideavault: 'Catat ide cepat secara offline, lalu rapikan jadi Markdown dan peta pikiran.',
         calculator: 'Kalkulator ilmiah dengan parser Python sendiri tanpa eval().',
-        chop: 'Kompres gambar WebP adaptif, ubah ukuran banyak file, dan pasang watermark di browser.',
-        sift: 'Unduh video, foto, atau MP3 TikTok publik langsung di browser.',
       },
     },
     about: {

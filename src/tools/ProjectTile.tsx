@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Project } from './projects';
-import type { Runnable, SubfolderId } from './tools';
+import type { Runnable } from './tools';
 
 // `.glyph-move` bergerak bersama mask-nya agar lubang tidak bergeser saat animasi poke.
 export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; size?: number; body: React.ReactNode; accent?: React.ReactNode; holes?: React.ReactNode }) {
@@ -23,7 +23,7 @@ export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; 
   );
 }
 
-export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id'] | SubfolderId; size?: number }) {
+export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id']; size?: number }) {
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       {id === 'ideavault' ? (
@@ -59,47 +59,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
               <path d="M16 17.8h7.5M16 22.2h7.5" fill="none" strokeWidth="2.6" strokeLinecap="round" />
             </>
           }
-        />
-      ) : id === 'media' ? (
-        // Stepped-tonal overlapping media frames
-        <Glyph
-          kind="media"
-          body={
-            <>
-              <rect className="glyph-back" x="4.5" y="5" width="18" height="14.5" rx="4" />
-              <rect x="9.5" y="11" width="18" height="15.5" rx="4.2" fill="currentColor" />
-            </>
-          }
-          holes={
-            <>
-              <circle cx="15" cy="16.4" r="2" stroke="none" />
-              <path d="M12.5 23.6 17.2 18.8l3 3.1 2.2-2.2 3.1 3.9Z" stroke="none" />
-            </>
-          }
-        />
-      ) : id === 'chop' ? (
-        // Overlapping crop frames + crisp diagonal cut
-        <Glyph
-          kind="chop"
-          body={
-            <>
-              <rect className="glyph-back" x="4.5" y="4.5" width="15.5" height="15.5" rx="4" />
-              <rect className="glyph-mid" x="12" y="12" width="15.5" height="15.5" rx="4" />
-              <path d="M8.5 23.5 23.5 8.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-            </>
-          }
-        />
-      ) : id === 'sift' ? (
-        // Frame belakang + kartu depan berlubang panah unduh
-        <Glyph
-          kind="sift"
-          body={
-            <>
-              <rect className="glyph-back" x="4" y="4" width="17" height="17" rx="4.5" />
-              <rect x="9.5" y="9.5" width="18.5" height="18.5" rx="5" fill="currentColor" />
-            </>
-          }
-          holes={<path d="M18.75 14.4v7.3M15.4 18.7l3.35 3.4 3.35-3.4" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
         />
       ) : id === 'vertex' ? (
         // Shaded parabola + crisp curve & peak dot

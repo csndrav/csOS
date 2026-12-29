@@ -14,7 +14,6 @@ describe('labLink', () => {
     expect(buildLabUrl({ open: 'localkey', preset: 'passphrase-24' }, '/csOS/')).toBe(
       '/csOS/tools/?open=localkey&preset=passphrase-24',
     );
-    expect(buildLabUrl({ folder: 'media' }, '/csOS/')).toBe('/csOS/tools/?folder=media');
     expect(buildLabUrl({ lang: 'id' }, '/csOS/')).toBe('/csOS/tools/?lang=id');
     expect(buildLabUrl({ lang: 'en' }, '/csOS/')).toBe('/csOS/tools/');
     expect(buildLabUrl({ open: 'vertex', lang: 'id' }, '/csOS/')).toBe(

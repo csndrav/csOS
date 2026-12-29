@@ -19,13 +19,10 @@ import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ProjectTile } from './ProjectTile';
 import {
-  entriesForFolder,
-  itemsForSubfolder,
+  itemsForFolder,
   runnableById,
-  type FolderEntry,
   type Runnable,
   type RunnableFolder,
-  type SubfolderId,
   type WorkspaceFolder,
 } from './tools';
 import { ToolWindow } from './ToolWindow';
@@ -50,8 +47,6 @@ import { useWorkerStatus } from './workerStatusBus';
 import { FolderIcon } from './WorkspaceFolderFace';
 
 const LazyCalculatorTool = lazy(() => import('./CalculatorTool').then((m) => ({ default: m.CalculatorTool })));
-const LazyChopTool = lazy(() => import('./ChopTool').then((m) => ({ default: m.ChopTool })));
-const LazySiftTool = lazy(() => import('./SiftTool').then((m) => ({ default: m.SiftTool })));
 const LazyIdeaVaultTool = lazy(() => import('./IdeaVaultTool').then((m) => ({ default: m.IdeaVaultTool })));
 const LazyLocalKeyTool = lazy(() => import('./LocalKeyTool').then((m) => ({ default: m.LocalKeyTool })));
 const LazyVertexTool = lazy(() => import('./VertexTool').then((m) => ({ default: m.VertexTool })));
@@ -259,7 +254,6 @@ export function ToolsDesktop() {
 
   const [folder, setFolder] = useState<{
     kind: RunnableFolder;
-    sub: SubfolderId | null;
     originEl: HTMLElement;
     closing: false | 'card' | 'fade';
     below?: boolean;
@@ -295,12 +289,10 @@ export function ToolsDesktop() {
     }
     const f = initialTarget.folder;
     if (!f || f === 'projects' || initialTarget.open) return;
-    const targetKind: RunnableFolder = f === 'media' ? 'tools' : f;
-    const sub: SubfolderId | null = f === 'media' ? 'media' : null;
     const frame = window.requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`.tools-folder[data-folder="${targetKind}"]`);
+      const el = document.querySelector<HTMLElement>(`.tools-folder[data-folder="${f}"]`);
       if (el) {
-        setFolder({ kind: targetKind, sub, originEl: el, closing: false });
+        setFolder({ kind: f, originEl: el, closing: false });
       }
     });
     return () => window.cancelAnimationFrame(frame);
@@ -479,8 +471,6 @@ export function ToolsDesktop() {
     (mode: 'card' | 'fade' = 'card') => setFolder((f) => (f && !f.closing ? { ...f, closing: mode } : f)),
     [],
   );
-  const enterSubfolder = useCallback((sub: SubfolderId) => setFolder((f) => (f && !f.closing ? { ...f, sub } : f)), []);
-  const leaveSubfolder = useCallback(() => setFolder((f) => (f && !f.closing ? { ...f, sub: null } : f)), []);
   const folderExited = useCallback(() => setFolder(null), []);
   const folderBlocking = !!folder && !folder.closing;
 
@@ -489,7 +479,7 @@ export function ToolsDesktop() {
     if (kind === 'projects') openWin({ kind: 'projects' }, rectOf(el.querySelector('.tools-folder-card') ?? el));
     else {
       lastModalKind.current = kind;
-      setFolder({ kind, sub: null, originEl: el, closing: false });
+      setFolder({ kind, originEl: el, closing: false });
     }
   };
 
@@ -508,8 +498,7 @@ export function ToolsDesktop() {
     !!folder,
     () => {
       if (!folder) return;
-      if (!folder.closing && folder.sub) leaveSubfolder();
-      else closeFolder();
+      closeFolder();
     },
   );
 
@@ -581,16 +570,8 @@ export function ToolsDesktop() {
     if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasAnyLive, reduced);
   }, [hasAnyLive, reduced]);
 
-  const modalEntries: readonly FolderEntry[] = folder
-    ? folder.sub
-      ? itemsForSubfolder(folder.sub).map((item): FolderEntry => ({ kind: 'app', item }))
-      : entriesForFolder(folder.kind)
-    : [];
-  const modalTitle = folder
-    ? folder.sub
-      ? labCopy.subfolders[folder.sub].name
-      : labCopy.folders[folder.kind]
-    : labCopy.folders.tools;
+  const modalItems: readonly Runnable[] = folder ? itemsForFolder(folder.kind) : [];
+  const modalTitle = folder ? labCopy.folders[folder.kind] : labCopy.folders.tools;
   const folderBounds = {
     top: raw.insets.top + islandReserve(mobile),
     bottom: (hasAnyLive ? DOCK_SPACE : 16) + raw.insets.bottom,
@@ -715,16 +696,12 @@ export function ToolsDesktop() {
         <FolderModal
           title={modalTitle}
           lang={lang}
-          entries={modalEntries}
+          items={modalItems}
           originEl={folder.originEl}
           bounds={folderBounds}
           reduced={reduced}
           closing={folder.closing}
           belowWindows={!!folder.below}
-          canBack={!!folder.sub}
-          activeSubfolder={folder.sub}
-          onBack={leaveSubfolder}
-          onEnterSubfolder={enterSubfolder}
           onPick={pick}
           onRequestClose={() => closeFolder('card')}
           onExited={folderExited}
@@ -833,17 +810,13 @@ function ToolWindowFor({
       workerStatus={runtime.status}
       onRetryWorker={runtime.retry}
       {...common}
-      focusClose={tool.id === 'localkey' || tool.id === 'chop' || tool.id === 'sift'}
+      focusClose={tool.id === 'localkey'}
     >
       <Suspense fallback={<div className="tw-loading">{labCopy.window.loading(tool.name)}</div>}>
         {tool.id === 'calculator' ? (
           <LazyCalculatorTool key={instanceKey} lang={lang} presetId={presetId} />
         ) : tool.id === 'ideavault' ? (
           <LazyIdeaVaultTool key={instanceKey} lang={lang} inactive={inactive || inert || closing || minimized} />
-        ) : tool.id === 'chop' ? (
-          <LazyChopTool key={instanceKey} lang={lang} />
-        ) : tool.id === 'sift' ? (
-          <LazySiftTool key={instanceKey} lang={lang} />
         ) : tool.id === 'vertex' ? (
           <LazyVertexTool key={instanceKey} lang={lang} presetId={presetId} />
         ) : (
