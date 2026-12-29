@@ -1,4 +1,4 @@
-export type ProjectId = 'localkey' | 'calculator' | 'ideavault';
+export type ProjectId = 'localkey' | 'ideavault' | 'vertex';
 export type PillarId = 'focus' | 'system' | 'math';
 
 export const PILLARS: readonly { id: PillarId; label: string }[] = [
@@ -100,42 +100,38 @@ export const projects: readonly Project[] = [
     },
   },
   {
-    id: 'calculator',
-    name: 'Calculator',
+    id: 'vertex',
+    name: 'Vertex',
     pillar: 'math',
     featuredInHero: true,
-    tagline: 'A scientific calculator with its own parser, no eval.',
+    tagline: 'Dynamic pricing and stochastic overbooking capacity simulator.',
     year: '2026',
-    domain: 'Math & Parsing',
-    outcomeTitle: 'Scientific expression evaluation with a custom parser, zero eval.',
+    domain: 'Pricing & Risk',
+    outcomeTitle: 'Explore ticket pricing and quadratic overbooking risk under uncertain demand.',
     summary:
-      'Designed to evaluate implicit multiplication, trig modes, and scientific functions safely without Python eval(). Expressions compute live in a worker on every keystroke.',
-    highlights: ['Zero-eval custom parser', 'Live Deg/Rad engine'],
+      'Models ticket revenue against quadratic overflow penalties under uncertain passenger show-up rates. Searches feasible (price, quota) pairs that keep bump probability under a 5% risk cap.',
+    highlights: ['5% overflow risk cap', 'Direct binomial + Monte Carlo'],
     architectureNote:
-      'Tokenizes and evaluates expressions explicitly in Python, mapping CalcError codes cleanly while keeping only the latest worker response in sync.',
+      'Evaluates direct binomial distributions alongside chunked Monte Carlo cross-checks in TypeScript so price curves and risk frontiers stay responsive offline.',
     previewImage: null,
-    repo: 'csndrav/calculator',
+    repo: 'csndrav/vertex',
     branch: 'main',
-    version: 'Sigma 0.1.0',
-    language: 'Python 3.10+',
-    format: 'Python library + Web Tool',
+    version: 'Vector 0.1.0',
+    language: 'TypeScript',
+    format: 'Web Simulation',
     demoUrl: null,
     install: {
       windows: [
-        'git clone https://github.com/csndrav/calculator.git',
-        'cd calculator',
-        'python -m venv .venv',
-        '.venv\\Scripts\\Activate.ps1',
-        'pip install -e .',
-        `python -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
+        'git clone https://github.com/csndrav/vertex.git',
+        'cd vertex',
+        'npm install',
+        'npm run dev',
       ].join('\n'),
       unix: [
-        'git clone https://github.com/csndrav/calculator.git',
-        'cd calculator',
-        'python3 -m venv .venv',
-        'source .venv/bin/activate',
-        'pip install -e .',
-        `python3 -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
+        'git clone https://github.com/csndrav/vertex.git',
+        'cd vertex',
+        'npm install',
+        'npm run dev',
       ].join('\n'),
     },
   },

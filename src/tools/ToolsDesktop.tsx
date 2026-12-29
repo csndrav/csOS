@@ -46,7 +46,6 @@ import {
 import { useWorkerStatus } from './workerStatusBus';
 import { FolderIcon } from './WorkspaceFolderFace';
 
-const LazyCalculatorTool = lazy(() => import('./CalculatorTool').then((m) => ({ default: m.CalculatorTool })));
 const LazyIdeaVaultTool = lazy(() => import('./IdeaVaultTool').then((m) => ({ default: m.IdeaVaultTool })));
 const LazyLocalKeyTool = lazy(() => import('./LocalKeyTool').then((m) => ({ default: m.LocalKeyTool })));
 const LazyVertexTool = lazy(() => import('./VertexTool').then((m) => ({ default: m.VertexTool })));
@@ -55,7 +54,7 @@ type Folder = WorkspaceFolder;
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
-const FOLDERS: Folder[] = ['projects', 'tools', 'models'];
+const FOLDERS: Folder[] = ['projects', 'tools'];
 const FADE_MS = 120;
 
 const rectOf = (el: Element | null): Rect | null => {
@@ -530,15 +529,13 @@ export function ToolsDesktop() {
       } else if (picked.current === winId) {
         const finePointer = window.matchMedia('(pointer: fine)').matches;
         const target =
-          winId === 'calculator'
-            ? '.calc-input'
-            : winId === 'ideavault'
-              ? finePointer
-                ? '.iv-input'
-                : '.tw-close'
-              : winId === 'vertex'
-                ? '.vertex-price'
-                : '.tw-close';
+          winId === 'ideavault'
+            ? finePointer
+              ? '.iv-input'
+              : '.tw-close'
+            : winId === 'vertex'
+              ? '.vertex-price'
+              : '.tw-close';
         const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`);
         el?.focus({ preventScroll: true });
         if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
@@ -813,9 +810,7 @@ function ToolWindowFor({
       focusClose={tool.id === 'localkey'}
     >
       <Suspense fallback={<div className="tw-loading">{labCopy.window.loading(tool.name)}</div>}>
-        {tool.id === 'calculator' ? (
-          <LazyCalculatorTool key={instanceKey} lang={lang} presetId={presetId} />
-        ) : tool.id === 'ideavault' ? (
+        {tool.id === 'ideavault' ? (
           <LazyIdeaVaultTool key={instanceKey} lang={lang} inactive={inactive || inert || closing || minimized} />
         ) : tool.id === 'vertex' ? (
           <LazyVertexTool key={instanceKey} lang={lang} presetId={presetId} />

@@ -11,7 +11,6 @@ describe('deskActivity', () => {
     expect(detectProjectId('refine Vertex risk curve')).toBe('vertex');
     expect(detectProjectId('fix LocalKey entropy check')).toBe('localkey');
     expect(detectProjectId('improve IdeaVault mind map')).toBe('ideavault');
-    expect(detectProjectId('update Calculator parser')).toBe('calculator');
     expect(detectProjectId('apply Ceramic Mist design and clean up modes')).toBeNull();
   });
 
@@ -22,7 +21,7 @@ describe('deskActivity', () => {
           sha: '1111111abcdef',
           html_url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
           commit: {
-            message: 'update Calculator parser\n\nDetails line',
+            message: 'improve IdeaVault mind map\n\nDetails line',
             author: { date: '2026-12-24T04:00:00Z' },
           },
         },
@@ -50,10 +49,10 @@ describe('deskActivity', () => {
     expect(items[0]).toEqual({
       sha: '1111111abcdef',
       shortSha: '1111111',
-      message: 'update Calculator parser',
+      message: 'improve IdeaVault mind map',
       dateIso: '2026-12-24T04:00:00Z',
       url: 'https://github.com/csndrav/csOS/commit/1111111abcdef',
-      projectId: 'calculator',
+      projectId: 'ideavault',
     });
     expect(items[1].url).toBe('https://github.com/csndrav/csOS/commit/2222222abcdef');
     expect(items[1].projectId).toBe('localkey');

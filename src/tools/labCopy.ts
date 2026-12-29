@@ -72,11 +72,9 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     folders: {
       projects: 'Projects',
       tools: 'Python Tools',
-      models: 'Model Tools',
     },
     runnableTaglines: {
       localkey: 'Generate passwords and passphrases offline.',
-      calculator: 'Scientific calculator powered by Python.',
       ideavault: 'Jot ideas fast and turn them into Markdown.',
       vertex: 'Test ticket prices and overbooking risk.',
     },
@@ -98,11 +96,11 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         domain: 'Notes',
         format: 'CLI & Web',
       },
-      calculator: {
-        tagline: 'Scientific calculator with its own safe parser.',
-        summary: 'Calculates math and trigonometry live as you type in Python, with Degree and Radian modes.',
-        domain: 'Math',
-        format: 'Library & Web',
+      vertex: {
+        tagline: 'Test ticket prices and overbooking risk.',
+        summary: 'Models ticket revenue against quadratic overflow penalties under uncertain passenger show-up rates, keeping bump risk under 5%.',
+        domain: 'Pricing & Risk',
+        format: 'Web Simulation',
       },
     },
     presetLabels: {
@@ -170,11 +168,9 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     folders: {
       projects: 'Proyek',
       tools: 'Alat Python',
-      models: 'Alat Model',
     },
     runnableTaglines: {
       localkey: 'Buat password dan frasa sandi offline.',
-      calculator: 'Kalkulator ilmiah dengan Python.',
       ideavault: 'Tulis ide cepat lalu rapikan jadi Markdown.',
       vertex: 'Simulasi harga tiket dan risiko overbooking.',
     },
@@ -196,11 +192,11 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
         domain: 'Catatan',
         format: 'CLI & Web',
       },
-      calculator: {
-        tagline: 'Kalkulator ilmiah dengan parser sendiri yang aman.',
-        summary: 'Menghitung matematika dan trigonometri langsung saat mengetik di Python, dengan mode Derajat dan Radian.',
-        domain: 'Matematika',
-        format: 'Library & Web',
+      vertex: {
+        tagline: 'Simulasi harga tiket dan risiko overbooking.',
+        summary: 'Memodelkan pendapatan tiket terhadap penalti kuadratik overbooking dengan ketidakpastian kehadiran penumpang, menjaga risiko di bawah 5%.',
+        domain: 'Harga & Risiko',
+        format: 'Simulasi Web',
       },
     },
     presetLabels: {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ANGLE_KEY } from './calculator';
 import { ZONE_KEY } from './clock';
 import { DRAFT_KEY, INBOX_KEY, VAULT_KEY } from './ideavault';
 import { LANG_KEY as LOCALKEY_LANG_KEY } from './localkey';
@@ -43,7 +42,6 @@ describe('localStorage key prefix contract (tools.<id>.)', () => {
     const keys = [
       ZONE_KEY,
       LOCALKEY_LANG_KEY,
-      ANGLE_KEY,
       INBOX_KEY,
       VAULT_KEY,
       DRAFT_KEY,

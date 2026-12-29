@@ -75,7 +75,6 @@ The second desktop has a large running clock. Click the date to switch between W
 | Tool | What it does |
 | --- | --- |
 | LocalKey | Generates passwords with LocalKey's Python code. It refuses weak ones. |
-| Calculator | A scientific calculator with its own parser and no `eval`, taken from `csndrav/calculator`. |
 | IdeaVault | Capture ideas fast and turn them into markdown notes, using the core of `csndrav/ideavault`. Notes are stored in your browser. |
 
 IdeaVault details:
@@ -216,7 +215,6 @@ Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti anta
 | Alat | Fungsinya |
 | --- | --- |
 | LocalKey | Membuat password dengan kode Python LocalKey. Password lemah ditolak. |
-| Calculator | Kalkulator ilmiah dengan parser sendiri dan tanpa `eval`, dari `csndrav/calculator`. |
 | IdeaVault | Catat ide dengan cepat lalu ubah jadi catatan markdown, memakai inti `csndrav/ideavault`. Catatan disimpan di browsermu. |
 
 Rincian IdeaVault:

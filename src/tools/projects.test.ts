@@ -32,9 +32,9 @@ test('search with no match is empty', () => expect(names('xyz')).toEqual([]));
 
 test('blank search lists every project', () => expect(names('  ')).toEqual(projects.map((p) => p.name)));
 
-test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator in otherProjects', () => {
+test('featuredProjects curates LocalKey and IdeaVault, leaving Vertex in otherProjects', () => {
   expect(featuredProjects.map((p) => p.id)).toEqual(['localkey', 'ideavault']);
-  expect(otherProjects.map((p) => p.id)).toEqual(['calculator']);
+  expect(otherProjects.map((p) => p.id)).toEqual(['vertex']);
 });
 
 test('heroProjects caps featured hero slots and maps each pillar to its tool', () => {
@@ -42,12 +42,12 @@ test('heroProjects caps featured hero slots and maps each pillar to its tool', (
   expect(heroProjects.map((p) => [p.pillar, p.id])).toEqual([
     ['focus', 'localkey'],
     ['system', 'ideavault'],
-    ['math', 'calculator'],
+    ['math', 'vertex'],
   ]);
   expect(filterProjectsByPillar(projects, 'all')).toHaveLength(projects.length);
   expect(filterProjectsByPillar(projects, 'focus').map((p) => p.id)).toEqual(['localkey']);
   expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault']);
-  expect(filterProjectsByPillar(projects, 'math').map((p) => p.id)).toEqual(['calculator']);
+  expect(filterProjectsByPillar(projects, 'math').map((p) => p.id)).toEqual(['vertex']);
 });
 
 test('every project provides complete editorial metadata and two highlights', () => {
@@ -68,18 +68,18 @@ test('LocalKey links point at its repo on main', () => {
   expect(repoUrl(lk)).toBe('https://github.com/csndrav/localkey');
 });
 
-test('search finds the calculator by name or tagline', () => {
-  expect(names('calc')).toEqual(['Calculator']);
-  expect(names('parser')).toEqual(['Calculator']);
+test('search finds Vertex by name or domain', () => {
+  expect(names('vertex')).toEqual(['Vertex']);
+  expect(names('pricing')).toEqual(['Vertex']);
 });
 
-test('Calculator links point at its repo on main, with no separate web demo', () => {
-  const c = projects.find((p) => p.id === 'calculator')!;
-  expect(readmeUrl(c)).toBe('https://raw.githubusercontent.com/csndrav/calculator/main/README.md');
-  expect(zipUrl(c)).toBe('https://github.com/csndrav/calculator/archive/refs/heads/main.zip');
-  expect(c.demoUrl).toBeNull();
-  expect(c.install.unix).toContain('pip install -e .');
-  expect(c.install.windows).toContain('.venv\\Scripts\\Activate.ps1');
+test('Vertex links point at its repo on main, with no separate web demo', () => {
+  const v = projects.find((p) => p.id === 'vertex')!;
+  expect(readmeUrl(v)).toBe('https://raw.githubusercontent.com/csndrav/vertex/main/README.md');
+  expect(zipUrl(v)).toBe('https://github.com/csndrav/vertex/archive/refs/heads/main.zip');
+  expect(v.demoUrl).toBeNull();
+  expect(v.install.unix).toContain('npm run dev');
+  expect(v.install.windows).toContain('npm run dev');
 });
 
 test('IdeaVault is listed, points at its repo, and installs without dependencies', () => {
@@ -94,29 +94,28 @@ test('IdeaVault is listed, points at its repo, and installs without dependencies
 
 test('projects that are also Tools can run here', () => {
   expect(isRunnable('localkey')).toBe(true);
-  expect(isRunnable('calculator')).toBe(true);
   expect(isRunnable('ideavault')).toBe(true);
   expect(isRunnable('vertex')).toBe(true);
+  expect(isRunnable('calculator')).toBe(false);
   expect(isRunnable('nope')).toBe(false);
   for (const p of projects) expect(isRunnable(p.id)).toBe(true);
 });
 
-test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Tools Vertex', () => {
+test('workspaceFolders and itemsForFolder place Python tools in tools and Vertex in projects', () => {
   expect(workspaceFolders).toEqual({
     projects: 'Projects',
     tools: 'Python Tools',
-    models: 'Model Tools',
   });
   const ids = runnables.map((r) => r.id);
   expect(new Set(ids).size).toBe(ids.length);
-  expect(itemsForFolder('tools').map((r) => r.id)).toEqual(['localkey', 'calculator', 'ideavault']);
-  expect(itemsForFolder('models').map((r) => r.id)).toEqual(['vertex']);
+  expect(itemsForFolder('tools').map((r) => r.id)).toEqual(['localkey', 'ideavault']);
+  expect(itemsForFolder('projects').map((r) => r.id)).toEqual(['vertex']);
   expect(runnableById('vertex')).toEqual({
     id: 'vertex',
     name: 'Vertex',
     version: 'Vector 0.1.0',
     tagline: 'Explore ticket prices and overbooking risk.',
-    folder: 'models',
+    folder: 'projects',
     size: { w: 960, h: 700 },
   });
 });
@@ -124,13 +123,12 @@ test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Too
 test('each tool and catalog project carries its official named version', () => {
   expect(runnables.map((r) => [r.id, r.version])).toEqual([
     ['localkey', 'Chipper 1.1'],
-    ['calculator', 'Sigma 0.1.0'],
     ['ideavault', 'Neuron 1.5'],
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([
     ['localkey', 'Chipper 1.1'],
     ['ideavault', 'Neuron 1.5'],
-    ['calculator', 'Sigma 0.1.0'],
+    ['vertex', 'Vector 0.1.0'],
   ]);
 });

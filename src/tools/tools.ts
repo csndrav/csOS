@@ -1,13 +1,12 @@
 export const workspaceFolders = {
   projects: 'Projects',
   tools: 'Python Tools',
-  models: 'Model Tools',
 } as const;
 export type WorkspaceFolder = keyof typeof workspaceFolders;
-export type RunnableFolder = Exclude<WorkspaceFolder, 'projects'>;
+export type RunnableFolder = WorkspaceFolder;
 
 export interface Runnable {
-  id: 'localkey' | 'calculator' | 'ideavault' | 'vertex';
+  id: 'localkey' | 'ideavault' | 'vertex';
   name: string;
   version: string;
   tagline: string;
@@ -25,14 +24,6 @@ export const runnables: readonly Runnable[] = [
     size: { w: 480, h: 720 },
   },
   {
-    id: 'calculator',
-    name: 'Calculator',
-    version: 'Sigma 0.1.0',
-    tagline: 'A scientific calculator, worked out in Python.',
-    folder: 'tools',
-    size: { w: 420, h: 680 },
-  },
-  {
     id: 'ideavault',
     name: 'IdeaVault',
     version: 'Neuron 1.5',
@@ -45,7 +36,7 @@ export const runnables: readonly Runnable[] = [
     name: 'Vertex',
     version: 'Vector 0.1.0',
     tagline: 'Explore ticket prices and overbooking risk.',
-    folder: 'models',
+    folder: 'projects',
     size: { w: 960, h: 700 },
   },
 ];

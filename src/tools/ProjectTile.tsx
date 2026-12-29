@@ -43,23 +43,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
             </>
           }
         />
-      ) : id === 'calculator' ? (
-        // C3: 2 overlapping squircle cards (+ back, = front)
-        <Glyph
-          kind="calculator"
-          body={
-            <>
-              <rect className="glyph-back" x="4" y="4" width="16.5" height="16.5" rx="4.5" />
-              <rect x="11.5" y="11.5" width="16.5" height="16.5" rx="4.5" fill="currentColor" />
-            </>
-          }
-          holes={
-            <>
-              <path d="M12.2 8.5v7.5M8.5 12.2H16" fill="none" strokeWidth="2.6" strokeLinecap="round" />
-              <path d="M16 17.8h7.5M16 22.2h7.5" fill="none" strokeWidth="2.6" strokeLinecap="round" />
-            </>
-          }
-        />
       ) : id === 'vertex' ? (
         // Shaded parabola + crisp curve & peak dot
         <Glyph

@@ -339,7 +339,6 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         vertex: 'Dynamic pricing and stochastic overbooking capacity simulator.',
         localkey: 'Offline password and EFF passphrase generator with exact entropy planning.',
         ideavault: 'Offline thought capture that turns rough fragments into Markdown and mind maps.',
-        calculator: 'Scientific expression evaluator with its own Python parser and no eval().',
       },
     },
     about: {
@@ -562,7 +561,6 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
         vertex: 'Simulasi harga tiket dinamis dan batas kuota overbooking.',
         localkey: 'Pembuat password dan frasa sandi EFF offline dengan hitungan entropi presisi.',
         ideavault: 'Catat ide cepat secara offline, lalu rapikan jadi Markdown dan peta pikiran.',
-        calculator: 'Kalkulator ilmiah dengan parser Python sendiri tanpa eval().',
       },
     },
     about: {

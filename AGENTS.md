@@ -4,7 +4,7 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 
 ## 1. Ringkasan proyek & penamaan
 
-- Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua di `/tools/` berisi project pribadi dan tiga tool Python native (LocalKey, Calculator, IdeaVault).
+- Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua di `/tools/` berisi folder Projects (LocalKey, IdeaVault, Vertex) dan Python Tools (LocalKey, IdeaVault).
 - Stack (`package.json`): react / react-dom `^19.3.1`, typescript `~7.0.2`, vite `^8.4.0` + `@vitejs/plugin-react` `^6.3.0`, motion `^14.14.0`, marked `^18.3.0`, dompurify `^3.5.0`, vitest `^5.1.2`, oxlint `^1.94.0`. Python berjalan lewat Pyodide dari CDN, bukan dependensi npm.
 - Dua entry Vite (`vite.config.ts`, `build.rolldownOptions.input`): `index.html` → `src/main.tsx` (Home), `tools/index.html` → `src/tools/main.tsx` (desktop Tools). Base `/csOS/`.
 - Deploy: `.github/workflows/deploy.yml` (push ke `main` atau dispatch manual, Node 22, `npm ci`, `npm run check`, unggah `dist` ke GitHub Pages).
@@ -45,10 +45,9 @@ Wajib lolos sebelum menyatakan selesai:
 | `hooks/useWindowManager.ts` | `reducer`, `initial`, `isLive`, `tabIds` |
 | `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag` (batas atas `top`, ToolWindow: `ISLAND_RESERVED_DESKTOP`), `resizeBounds`, `EDGE` 16 / `PHONE_EDGE` 10, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
 | `tools/localkey.ts` | `LOCALKEY_VERSION` (`Chipper 1.1`), `validate`, `clampLength` (`LENGTH_MIN` 4–`LENGTH_MAX` 64), `clampWords` (`WORD_MIN` 3–`WORD_MAX` 12), `clampTarget` (`TARGET_MIN` 40–`TARGET_MAX` 256), `clampQuota` (`QUOTA_MIN` 0–`QUOTA_MAX` 256), `enabledClasses`, `activeClassLimits`, `toChipperRequest`, `formatMargin`, `strategyLabel`, `formatKeyError`, `strengthEn`, `pickLang`, `STRINGS` EN/ID, `PYODIDE_URL`, `CORE_URL`, `CORE_FILES` |
-| `tools/calculator.ts` | `KEYS`, `insertKey`/`insertText`/`deleteBack`, `smartParen`, `toInput`/`fullInput`, `MAX_INPUT` 200, `MESSAGES`, `parseAngle`, `ANGLE_KEY`, `CORE_URL` |
 | `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap` (cabang kosong tetap jadi simpul tanpa anak), `downloadName` (nama file unduhan = judul catatan, tanpa cap tanggal), `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
-| `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project (penamaan versi resmi tanpa awalan `v`: LocalKey `Chipper 1.1`, IdeaVault `Neuron`, Calculator `Sigma`, Vertex `Vector`), jam/zona waktu, tautan README |
+| `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project (penamaan versi resmi tanpa awalan `v`: LocalKey `Chipper 1.1`, IdeaVault `Neuron`, Vertex `Vector`), jam/zona waktu, tautan README |
 | `lib/vault.ts` | halaman Vault: `promptFor(hour, runningName)` (sapaan pagi 5–11 / siang 12–17 / malam, atau "Welcome back, X is still open."), `lightOffset` + `LIGHT_SIZE` 420 (sorot kursor, dijepit ke area desk; sama dengan `.desk-light` di CSS), `followStep` + `LIGHT_FOLLOW_MS` 70 (sorot menyusul kursor secara eksponensial, tidak bergantung frame rate, menempel bila sisa < 0,5 px) |
 | `lib/contextMenu.ts` | menu klik kanan Vault: `menuItems` (ikon bebas: Buka · Buka di tab baru · Pindahkan; ikon grid: tanpa Pindahkan; wallpaper: Rapikan ikon · Cari app), `menuPosition` (balik + jepit `MENU_EDGE` 8), `moveStep` (panah 8 px, Shift 32 px, lewat `clampPos`) |
 | `lib/welcome.ts` | layar sambut: `shouldWelcome`, `WELCOME_KEY`, `WELCOME_AUTO_MS` 2400, `WELCOME_FLY_MS` 420 |
@@ -125,7 +124,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini.
   - `closing: 'card'` mengalir balik ke kartu.
   - Saat tool dipilih, modal turun ke `belowWindows` (z 25) lalu menutup di belakang jendela yang tumbuh.
-- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool satu keluarga: LocalKey/Calculator memakai `--mist-1/2/3` (`#eef4fa`/`#d6e4f2`/`#b9cde4`, gelap `#1a2333`/`#243450`/`#2f4566`; teks tetap `--ink`, ≥ 4.5:1 dijaga `palette.test.ts`), IdeaVault memakai Material 3 seed mist blue.
+- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool satu keluarga: LocalKey/Vertex memakai `--mist-1/2/3` (`#eef4fa`/`#d6e4f2`/`#b9cde4`, gelap `#1a2333`/`#243450`/`#2f4566`; teks tetap `--ink`, ≥ 4.5:1 dijaga `palette.test.ts`), IdeaVault memakai Material 3 seed mist blue.
 - Lainnya: `ProjectsContent`, `ProjectDetail` ("Run it here" untuk `isRunnable`), `Readme` (README diambil dari `raw.githubusercontent.com`, lalu melewati `render()`: marked → `absolutize` → `DOMPurify.sanitize`), `Clock`, `Wallpaper`, `ProjectTile`.
 
 ### Tool Python (Pyodide di Web Worker)
@@ -133,17 +132,12 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 | Tool | UI | Worker + engine (satu worker per halaman, dibuat saat jendela pertama dibuka) | Inti Python |
 |---|---|---|---|
 | LocalKey | `LocalKeyTool.tsx` | `localkey.worker.ts` + `localkeyEngine.ts` (`ensureEngine`, `subscribeEngine`, `engineStatus`, `planKey`, `generateKey`, `retryEngine`) | Salinan lokal `src/tools/localkey/` (Chipper 1.1 + `constraints.py` + wordlist EFF 7.776 kata, dimuat ke `/localkey_core/`); `browser.dispatch(payload, issue)` mendukung `class_limits`, `strategy`, margin entropi, `possibilities`, dan `reason` |
-| Calculator | `CalculatorTool.tsx` | `calculator.worker.ts` + `calculatorEngine.ts` (`ensureCalcEngine`, `evaluateExpr`, `retryCalcEngine`, …) | `…/calculator/py/calculator/`: `evaluate`; helper `_calc_run` (`CalcError` → kode, `JsNull` → `None`) |
 | IdeaVault | `IdeaVaultTool.tsx`, `IdeaSheet.tsx`, `ImportSheet.tsx`, `IdeaMap.tsx` | `ideavault.worker.ts` + `ideavaultEngine.ts` (`convertIdeas`, `renderNote`, `importMarkdown`, `retryIdeaEngine`, …) | `…/ideavault/py/ideavault/` (`__init__.py`, `core.py`); helper `_iv_run`, `_iv_render`, `_iv_import`, `_iv_note` |
 
 - Python wajib tetap di worker supaya animasi jendela tidak patah. Jangan memindahkannya ke thread utama, dan jangan menggabungkan worker antar-tool.
-- Status engine (`EngineStatus` `'loading' | 'ready' | 'failed'`) dibaca lewat `useSyncExternalStore`. Hanya jawaban permintaan terakhir yang dipakai (pola `latest` di Calculator).
-- `PYODIDE_URL` (`https://cdn.jsdelivr.net/pyodide/v314.0.8/full/`) didefinisikan di `localkey.ts` dan diimpor oleh ketiga worker. Mengubahnya berarti mengubah ketiganya.
-- Aturan hitung dan konversi milik repo aslinya (`csndrav/localkey`, `calculator`, `ideavault`) beserta tes pytest-nya. Jangan ditulis ulang di sini.
-- Calculator:
-  - Keypad pil memanggil `preventDefault` di `pointerdown` agar kursor tetap; kolom masukan `.calc-input` memakai `inputMode="none"`.
-  - Panel ilmiah tertutup memakai `.calc-sci-panel[hidden] { display: none }`, karena `display: grid` mengalahkan atribut `hidden`.
-  - Hasil dihitung langsung setiap teks/sudut berubah. Galat hanya dipasang bila teks belum diedit sejak permintaan dikirim.
+- Status engine (`EngineStatus` `'loading' | 'ready' | 'failed'`) dibaca lewat `useSyncExternalStore`. Hanya jawaban permintaan terakhir yang dipakai.
+- `PYODIDE_URL` (`https://cdn.jsdelivr.net/pyodide/v314.0.8/full/`) didefinisikan di `localkey.ts` dan diimpor oleh worker Python. Mengubahnya berarti mengubah keduanya.
+- Aturan hitung dan konversi milik repo aslinya (`csndrav/localkey`, `ideavault`) beserta tes pytest-nya. Jangan ditulis ulang di sini.
 - IdeaVault:
   - Ide disimpan langsung ke `localStorage` tanpa menunggu Python; Python hanya dipakai saat konversi, render, dan impor.
   - Akses storage dibungkus `storage()` karena bisa melempar di Safari privat. Event `storage` menyinkronkan antartab lewat `tryReadKey` + `mergeLists`.
@@ -191,7 +185,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - Ukuran jendela dipasang sekali di awal perubahan dan animasinya hanya transform, jadi iframe di-relayout sekali.
 - Pegangan DOM yang dipakai skrip, tes browser, atau selector fokus (jangan diganti):
   - Home: `.app-card[data-app]`, `.stage-window.is-placed[data-app]`, `.tb-tab[data-app]`, `.tb-tab[data-min]` (tidak dipakai CSS), `.tl-close`.
-  - Tools: `.tool-window[data-win]`, `.tools-folder[data-folder]`, `.dock-item[data-folder="tools"]`, `.calc-input`, `.iv-input`, `.tw-close`.
+  - Tools: `.tool-window[data-win]`, `.tools-folder[data-folder]`, `.dock-item[data-folder="tools"]`, `.iv-input`, `.vertex-price`, `.tw-close`.
   - IdeaVault: `[data-key] .iv-card`.
 - `// oxlint-disable-next-line react-hooks/exhaustive-deps` disengaja (efek yang hanya boleh jalan sekali atau per kunci tertentu). Menghapusnya memunculkan warning.
 - Iframe wajib `title={app.name}`.
@@ -323,7 +317,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 1. `src/tools/tools.ts`: tambahkan id ke union `Runnable['id']` dan entri `runnables` (`id`, `name`, `tagline`, `size`). Folder menampilkan maksimal 4 ikon mini (grid 2×2).
 2. Logika murni di `src/tools/<id>.ts` + `<id>.test.ts` (`CORE_URL`, `CORE_FILES`; kunci storage lewat `toolStorageKey` di `src/tools/storage.ts`).
 3. Bila memakai Python: worker module **baru** `<id>.worker.ts` (impor `PYODIDE_URL` dari `localkey.ts`) + `<id>Engine.ts` dengan pola `ensure*` / `subscribe*` / `*Status` / `retry*`. Jangan berbagi worker dengan tool lain.
-4. Komponen native `<Nama>Tool.tsx`, dirender `ToolWindowFor` di `ToolsDesktop.tsx`. Bila fokus awal bukan tombol tutup, tambahkan selector-nya di efek fokus `ToolsDesktop` (lihat `.calc-input` / `.iv-input`).
+4. Komponen native `<Nama>Tool.tsx`, dirender `ToolWindowFor` di `ToolsDesktop.tsx`. Bila fokus awal bukan tombol tutup, tambahkan selector-nya di efek fokus `ToolsDesktop` (lihat `.iv-input` / `.vertex-price`).
 5. Esc internal wajib `preventDefault` (§7). Lapisan di dalam jendela memakai `isolation` lokal, bukan z global.
 6. Blok warna `.app-tile[data-app='<id>']` dan entri `projects.ts` bila juga punya perkenalan (memicu "Run it here").
 7. Perbarui README (tabel Python Tools) dan `<meta name="description">` di `tools/index.html`.

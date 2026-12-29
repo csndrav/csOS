@@ -24,7 +24,6 @@ describe('homeMotion', () => {
   it('parses valid ?open= targets and rejects unknown values', () => {
     expect(parseOpenTarget('?open=localkey')).toBe('localkey');
     expect(parseOpenTarget('?open=ideavault')).toBe('ideavault');
-    expect(parseOpenTarget('?open=calculator')).toBe('calculator');
     expect(parseOpenTarget('?open=vertex')).toBe('vertex');
     expect(parseOpenTarget('?open=projects')).toBe('projects');
     expect(parseOpenTarget('?open=unknown')).toBeNull();

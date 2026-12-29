@@ -1,7 +1,7 @@
-export type FolderId = 'models' | 'math' | 'notes' | 'utilities';
-export type WorkspaceFolderId = 'projects' | 'tools' | 'models';
+export type FolderId = 'models' | 'notes' | 'utilities';
+export type WorkspaceFolderId = 'projects' | 'tools';
 export type CatalogTag = 'All' | 'Models' | 'Math' | 'Systems' | 'Security';
-export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex' | 'calculator';
+export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex';
 
 export interface PresetDef {
   id: string;
@@ -72,15 +72,9 @@ export const CATALOG_TAGS: readonly CatalogTag[] = ['All', 'Models', 'Math', 'Sy
 export const CATALOG_FOLDERS: readonly FolderDef[] = [
   {
     id: 'models',
-    workspaceFolder: 'models',
+    workspaceFolder: 'projects',
     label: 'Models',
     description: 'Dynamic pricing & stochastic overbooking simulations.',
-  },
-  {
-    id: 'math',
-    workspaceFolder: 'tools',
-    label: 'Math',
-    description: 'Zero-eval scientific expression parser & step evaluator.',
   },
   {
     id: 'notes',
@@ -125,7 +119,7 @@ export const CATALOG_PROJECTS: readonly ProjectItem[] = [
     runtime: 'TypeScript Simulation Engine',
     tags: ['Models', 'Math'],
     folder: 'models',
-    workspaceFolder: 'models',
+    workspaceFolder: 'projects',
     hasLabTool: true,
     defaultPresetId: 'base-optimal',
     presets: [
@@ -256,36 +250,6 @@ export function persistConversion(store: Storage, nextVault: Note[], nextInbox: 
     notesInsight:
       'Most note apps slow down capture because they force hierarchy too early. Separating an instant inbox from an explicit Markdown conversion step keeps capture fast so a failed write does not drop an idea.',
   },
-  {
-    id: 'calculator',
-    indexNum: '04',
-    title: 'Calculator',
-    tagline: 'Scientific expression evaluator with its own Python parser and no eval().',
-    summary:
-      'Tokenizes and evaluates implicit multiplication, trigonometric angle modes (Deg/Rad), and scientific functions in Python without calling eval().',
-    architecture: 'Custom recursive-descent parser in Pyodide Worker with stale-request cancellation.',
-    runtime: 'Python / Pyodide Worker',
-    tags: ['Math', 'Systems'],
-    folder: 'math',
-    workspaceFolder: 'tools',
-    hasLabTool: true,
-    defaultPresetId: 'trig-deg',
-    presets: [
-      {
-        id: 'trig-deg',
-        label: 'Trig · Degrees',
-        params: { expr: '2sin(30) + cos(60)', angle: 'deg' },
-      },
-      {
-        id: 'euler-rad',
-        label: 'Calculus · Radians',
-        params: { expr: 'ln(e^3) + sin(pi/2)', angle: 'rad' },
-      },
-    ],
-    noteSlug: 'zero-eval-expression-parser',
-    repoUrl: 'https://github.com/csndrav/calculator',
-    featuredInStage: false,
-  },
 ];
 
 export const CATALOG_NOTES: readonly CatalogNote[] = [
@@ -357,24 +321,6 @@ export const CATALOG_NOTES: readonly CatalogNote[] = [
         paragraphs: [
           'Most thinking tools slow down capture by asking for folders, tags, and templates upfront. IdeaVault keeps an instant localStorage inbox so ideas are saved immediately, without waiting for Python to initialize.',
           'When you convert drafts into structured Markdown notes, the vault is written before the inbox is cleared, so a partial failure cannot drop an idea.',
-        ],
-      },
-    ],
-  },
-  {
-    slug: 'zero-eval-expression-parser',
-    title: 'Building a Scientific Parser Without eval()',
-    subtitle: 'Explicit tokenization, implicit multiplication, and stale-request cancellation in a Web Worker.',
-    date: '2026',
-    readTime: '2 min read',
-    projectId: 'calculator',
-    presetId: 'trig-deg',
-    tags: ['Math', 'Systems'],
-    sections: [
-      {
-        heading: 'Why skip eval()',
-        paragraphs: [
-          'Mathematical notation like 2sin(30) or 3pi/2 is natural for humans but invalid in raw Python syntax. Writing an explicit tokenizer and recursive-descent parser supports implicit multiplication safely while returning structured error codes.',
         ],
       },
     ],

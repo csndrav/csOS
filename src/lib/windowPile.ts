@@ -1,6 +1,6 @@
 import type { ProjectId } from '../tools/projects';
 
-export const DEFAULT_PILE_ORDER: readonly ProjectId[] = ['localkey', 'ideavault', 'calculator'];
+export const DEFAULT_PILE_ORDER: readonly ProjectId[] = ['localkey', 'ideavault', 'vertex'];
 
 export interface PileSlotStyle {
   x: string;

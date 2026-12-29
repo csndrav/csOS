@@ -22,8 +22,8 @@ describe('catalog', () => {
 
   it('filters by tag and searches by query', () => {
     expect(filterCatalogByTag('All').length).toBe(CATALOG_PROJECTS.length);
-    expect(filterCatalogByTag('Math').map((p) => p.id)).toEqual(['vertex', 'calculator']);
-    expect(searchCatalog('pyodide').length).toBeGreaterThanOrEqual(3);
+    expect(filterCatalogByTag('Math').map((p) => p.id)).toEqual(['vertex']);
+    expect(searchCatalog('pyodide').length).toBeGreaterThanOrEqual(2);
   });
 
   it('links notes cleanly by slug', () => {

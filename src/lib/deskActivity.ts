@@ -30,7 +30,6 @@ const TOOL_KEYWORDS: readonly { id: CatalogProjectId; pattern: RegExp }[] = [
   { id: 'vertex', pattern: /\bvertex\b|\bvector\b|\boverbooking\b/i },
   { id: 'localkey', pattern: /\blocalkey\b|\bchipper\b|\bpassphrase\b/i },
   { id: 'ideavault', pattern: /\bideavault\b|\bneuron\b|\bmind\s?map\b/i },
-  { id: 'calculator', pattern: /\bcalculator\b|\bsigma\b/i },
 ];
 
 export const FALLBACK_DESK_COMMITS: readonly DeskCommitItem[] = [
@@ -43,12 +42,12 @@ export const FALLBACK_DESK_COMMITS: readonly DeskCommitItem[] = [
     projectId: null,
   },
   {
-    sha: '56ecbac',
-    shortSha: '56ecbac',
-    message: 'make Calculator sizing responsive across window heights',
-    dateIso: '2026-12-26T00:00:00Z',
-    url: `https://github.com/${DESK_REPO}/commit/56ecbac`,
-    projectId: 'calculator',
+    sha: '6788bb5',
+    shortSha: '6788bb5',
+    message: 'Remove Media Tools',
+    dateIso: '2026-12-29T08:33:48Z',
+    url: `https://github.com/${DESK_REPO}/commit/6788bb5`,
+    projectId: null,
   },
 ];
 

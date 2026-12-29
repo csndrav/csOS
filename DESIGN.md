@@ -58,7 +58,7 @@ Target nilai sinkron untuk `MIST` di `src/tools/palette.ts` (seluruh 12 pengecek
 ### C. Sub-Tema Khusus Tool (Terisolasi per Jendela)
 
 - **IdeaVault (`[data-win='ideavault']`)**: Memakai sistem Material 3 dari `src/tools/ideavaultTheme.ts` (`light-dark()`) dengan `IV_SHAPE`: `field: 28px`, `card: 16px`, `chip: 8px`, `fab: 16px`, `sheet: 28px`; state layer: `hover 8%`, `focus 10%`, `pressed 10%`.
-- **LocalKey, Calculator, Vertex**: Mengikuti tangga tonal `--mist-1 / 2 / 3` dan `--paper-accent` (*Slate Iris*).
+- **LocalKey, Vertex**: Mengikuti tangga tonal `--mist-1 / 2 / 3` dan `--paper-accent` (*Slate Iris*).
 
 ---
 
@@ -66,7 +66,7 @@ Target nilai sinkron untuk `MIST` di `src/tools/palette.ts` (seluruh 12 pengecek
 
 Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/index.html` (tanpa menambah beban jaringan baru):
 
-- **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 4 tool.
+- **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 3 tool.
 - **Poetic Accent (`--font-serif`)**: `'Fraunces', Georgia, serif` (italic/soft) khusus kalimat sapaan, kutipan marginalia, dan catatan artikel *Dossier* — agar sisi editorial manusiawi `csOS` tetap terasa.
 - **Mono & Data (`--font-mono`)**: `'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) khusus kode, password, ekspresi/fungsi matematika, shortcut keyboard, nama file, dan nilai teknis mentah. Label UI, tanggal jam (`/tools/`), eyebrow, badge, dan metadata memakai `Bricolage Grotesque` (`--font-body`).
 
@@ -94,7 +94,7 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 - **Stage Showcase Panel (Home)**: Panel keramik matte besar (`border-radius: 28px`, `background: var(--paper-surface)`, padding `clamp(20px, 3vw, 32px)`) berisi kartu dalam `--paper-raised` (`border-radius: 20px`) untuk kalimat interaktif dan *proof surface*.
 - **Explorable Scrub Number (`.explorable-num`)**: Inline token `border-radius: 8px`, latar `--paper-surface`, garis bawah `1.5px dashed var(--paper-border-strong)`, `tabular-nums`, `cursor: ew-resize`, `touch-action: none`.
 - **ProjectTile Squircle (`.project-tile.app-tile`)**: `border-radius: 22.5%`, tanpa border, latar `--icon-bg`, kilau permukaan lembut di light mode (`linear-gradient(155deg, rgba(255, 255, 255, 0.35), transparent 60%)`), glyph SVG duotone datar dengan animasi `src/tools/poke.ts`.
-- **Folder Card (`.tools-folder-card`)**: Kotak `1:1`, `clamp(112px, 16vw, 148px)`, `border-radius: 28px`, latar `--paper-surface` (atau `--icon-bg` untuk folder tunggal Model Tools), slot grid `2×2` berukuran `44px`, `gap: 10px`, `border-radius: 11px`.
+- **Folder Card (`.tools-folder-card`)**: Kotak `1:1`, `clamp(112px, 16vw, 148px)`, `border-radius: 28px`, latar `--paper-surface` (atau `--icon-bg` untuk folder tunggal Projects), slot grid `2×2` berukuran `44px`, `gap: 10px`, `border-radius: 11px`.
 - **Floating Dock (`.tools-dock`)**: Pill `height: 64px`, `border-radius: 9999px`, `DOCK_SPACE = 88px`. Transisi folder ↔ dock lewat FLIP `flyFolders` (`420ms`).
 - **ToolWindow (`.tool-window`)**: `border-radius: 26px`, latar `--paper-raised` (L) / `--paper-surface` (D), header 3 kolom (`44px 1fr 44px`), *tonal nesting* di dalamnya tanpa border tebal ganda. Handle resize 5 sisi (`.tw-rz`).
 - **Inputs & Recess (`.pp-search`, textarea)**: `border-radius: 9999px` (pencarian) atau `16–20px` (area teks), latar cekung `--paper-surface` dengan `inset 0 1.5px 4px -1px rgba(26, 34, 48, 0.08)` dan focus ring `2px solid var(--paper-accent)`.

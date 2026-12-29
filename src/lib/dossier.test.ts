@@ -6,22 +6,22 @@ describe('dossier', () => {
     expect(DOSSIER_SPECS.map((s) => [s.label, s.toolId])).toEqual([
       ['Focus', 'localkey'],
       ['System', 'ideavault'],
-      ['Math', 'calculator'],
+      ['Math', 'vertex'],
     ]);
     expect(specForTool('localkey').label).toBe('Focus');
     expect(specForTool('ideavault').label).toBe('System');
-    expect(specForTool('calculator').label).toBe('Math');
+    expect(specForTool('vertex').label).toBe('Math');
   });
 
   it('keeps fluted glass reactive light shifts subtle within 4px', () => {
     const parsePx = (v: string) => Math.abs(parseFloat(v));
-    for (const toolId of ['localkey', 'ideavault', 'calculator'] as const) {
+    for (const toolId of ['localkey', 'ideavault', 'vertex'] as const) {
       const shift = flutedShiftFor(toolId);
       expect(parsePx(shift.x)).toBeLessThanOrEqual(4);
       expect(parsePx(shift.y)).toBeLessThanOrEqual(4);
     }
     expect(flutedShiftFor('ideavault')).not.toEqual(flutedShiftFor('localkey'));
-    expect(flutedShiftFor('calculator')).not.toEqual(flutedShiftFor('localkey'));
+    expect(flutedShiftFor('vertex')).not.toEqual(flutedShiftFor('localkey'));
   });
 
   it('includes applied science focus areas and hero copy in the bio profile', () => {

@@ -3,13 +3,13 @@ import { bringToFront, cyclePile, DEFAULT_PILE_ORDER, getSlotStyle } from './win
 
 describe('windowPile', () => {
   it('promotes middle or back window to index 0 while preserving relative order', () => {
-    expect(bringToFront(DEFAULT_PILE_ORDER, 'ideavault')).toEqual(['ideavault', 'localkey', 'calculator']);
-    expect(bringToFront(DEFAULT_PILE_ORDER, 'calculator')).toEqual(['calculator', 'localkey', 'ideavault']);
+    expect(bringToFront(DEFAULT_PILE_ORDER, 'ideavault')).toEqual(['ideavault', 'localkey', 'vertex']);
+    expect(bringToFront(DEFAULT_PILE_ORDER, 'vertex')).toEqual(['vertex', 'localkey', 'ideavault']);
   });
 
   it('is idempotent when target is already at the front', () => {
     const next = bringToFront(DEFAULT_PILE_ORDER, 'localkey');
-    expect(next).toEqual(['localkey', 'ideavault', 'calculator']);
+    expect(next).toEqual(['localkey', 'ideavault', 'vertex']);
     expect(next).not.toBe(DEFAULT_PILE_ORDER);
   });
 
@@ -17,11 +17,11 @@ describe('windowPile', () => {
     const step1 = cyclePile(DEFAULT_PILE_ORDER, 1);
     const step2 = cyclePile(step1, 1);
     const step3 = cyclePile(step2, 1);
-    expect(step1).toEqual(['ideavault', 'calculator', 'localkey']);
-    expect(step2).toEqual(['calculator', 'localkey', 'ideavault']);
+    expect(step1).toEqual(['ideavault', 'vertex', 'localkey']);
+    expect(step2).toEqual(['vertex', 'localkey', 'ideavault']);
     expect(step3).toEqual([...DEFAULT_PILE_ORDER]);
 
-    expect(cyclePile(DEFAULT_PILE_ORDER, -1)).toEqual(['calculator', 'localkey', 'ideavault']);
+    expect(cyclePile(DEFAULT_PILE_ORDER, -1)).toEqual(['vertex', 'localkey', 'ideavault']);
     expect(cyclePile(['localkey'], 1)).toEqual(['localkey']);
   });
 

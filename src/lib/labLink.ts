@@ -2,7 +2,7 @@ import type { CatalogProjectId } from '../config/catalog';
 import type { HomeLang } from './homeCopy';
 
 export type LabOpenId = CatalogProjectId | 'projects';
-export type LabFolderId = 'projects' | 'tools' | 'models';
+export type LabFolderId = 'projects' | 'tools';
 
 export interface LabTarget {
   open?: LabOpenId;
@@ -13,13 +13,12 @@ export interface LabTarget {
 
 const VALID_OPEN: ReadonlySet<string> = new Set<LabOpenId>([
   'localkey',
-  'calculator',
   'ideavault',
   'vertex',
   'projects',
 ]);
 
-const VALID_FOLDERS: ReadonlySet<string> = new Set<LabFolderId>(['projects', 'tools', 'models']);
+const VALID_FOLDERS: ReadonlySet<string> = new Set<LabFolderId>(['projects', 'tools']);
 
 export function readLangFromSearch(search: string): HomeLang {
   return new URLSearchParams(search).get('lang') === 'id' ? 'id' : 'en';

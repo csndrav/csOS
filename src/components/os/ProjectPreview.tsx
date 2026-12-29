@@ -38,7 +38,7 @@ export function ProjectPreview({ project, compact = false }: Props) {
         </span>
         <span className="proj-preview-title">{project.name}</span>
         <span className="proj-preview-tag">
-          {project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : 'AST'}
+          {project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : 'Model'}
         </span>
       </div>
 
@@ -86,16 +86,15 @@ export function ProjectPreview({ project, compact = false }: Props) {
           </div>
         </div>
       ) : (
-        <div className="proj-mock proj-mock-calc">
-          <div className="mock-calc-screen">
-            <span className="mock-calc-expr">2sin(30) + √16</span>
-            <span className="mock-calc-res">5</span>
+        <div className="proj-mock proj-mock-vertex">
+          <div className="mock-vertex-screen">
+            <span className="mock-vertex-expr">Price 107 · Quota 112</span>
+            <span className="mock-vertex-res">≤ 5% bump risk</span>
           </div>
-          <div className="mock-calc-keys">
-            <span className="is-aux">DEG</span>
-            <span className="is-aux">( )</span>
-            <span className="is-op">÷</span>
-            <span className="is-enter">=</span>
+          <div className="mock-vertex-keys">
+            <span className="is-aux">Base 88%</span>
+            <span className="is-op">Binomial</span>
+            <span className="is-enter">Optimal</span>
           </div>
         </div>
       )}

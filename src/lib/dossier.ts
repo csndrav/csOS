@@ -18,7 +18,7 @@ const toolForPillar = (pillar: PillarId, fallback: ProjectId): ProjectId =>
 export const DOSSIER_SPECS: readonly DossierSpec[] = [
   { id: 'focus', label: 'Focus', value: 'Security & Offline Crypto', toolId: toolForPillar('focus', 'localkey') },
   { id: 'system', label: 'System', value: 'Local-First Knowledge & Notes', toolId: toolForPillar('system', 'ideavault') },
-  { id: 'math', label: 'Math', value: 'Numeric & Modeling Utilities', toolId: toolForPillar('math', 'calculator') },
+  { id: 'math', label: 'Math', value: 'Numeric & Modeling Utilities', toolId: toolForPillar('math', 'vertex') },
 ];
 
 export const DOSSIER_PROFILE = {
@@ -40,7 +40,7 @@ export const DOSSIER_PROFILE = {
 const FLUTED_SHIFTS: Record<ProjectId, FlutedShift> = {
   localkey: { x: '0px', y: '0px' },
   ideavault: { x: '3px', y: '-2px' },
-  calculator: { x: '-3px', y: '2px' },
+  vertex: { x: '-3px', y: '2px' },
 };
 
 export function flutedShiftFor(toolId: ProjectId): FlutedShift {
