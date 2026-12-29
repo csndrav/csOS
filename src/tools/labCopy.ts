@@ -72,6 +72,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     folders: {
       projects: 'Projects',
       tools: 'Python Tools',
+      models: 'Model Tools',
     },
     runnableTaglines: {
       localkey: 'Generate passwords and passphrases offline.',
@@ -168,6 +169,7 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     folders: {
       projects: 'Proyek',
       tools: 'Alat Python',
+      models: 'Alat Model',
     },
     runnableTaglines: {
       localkey: 'Buat password dan frasa sandi offline.',

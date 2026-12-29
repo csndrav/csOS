@@ -101,21 +101,22 @@ test('projects that are also Tools can run here', () => {
   for (const p of projects) expect(isRunnable(p.id)).toBe(true);
 });
 
-test('workspaceFolders and itemsForFolder place Python tools in tools and Vertex in projects', () => {
+test('workspaceFolders and itemsForFolder separate 2 Python tools from Model Tools Vertex', () => {
   expect(workspaceFolders).toEqual({
     projects: 'Projects',
     tools: 'Python Tools',
+    models: 'Model Tools',
   });
   const ids = runnables.map((r) => r.id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(itemsForFolder('tools').map((r) => r.id)).toEqual(['localkey', 'ideavault']);
-  expect(itemsForFolder('projects').map((r) => r.id)).toEqual(['vertex']);
+  expect(itemsForFolder('models').map((r) => r.id)).toEqual(['vertex']);
   expect(runnableById('vertex')).toEqual({
     id: 'vertex',
     name: 'Vertex',
     version: 'Vector 0.1.0',
     tagline: 'Explore ticket prices and overbooking risk.',
-    folder: 'projects',
+    folder: 'models',
     size: { w: 960, h: 700 },
   });
 });

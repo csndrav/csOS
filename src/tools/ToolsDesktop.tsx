@@ -54,7 +54,7 @@ type Folder = WorkspaceFolder;
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
-const FOLDERS: Folder[] = ['projects', 'tools'];
+const FOLDERS: Folder[] = ['projects', 'tools', 'models'];
 const FADE_MS = 120;
 
 const rectOf = (el: Element | null): Rect | null => {

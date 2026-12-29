@@ -1,5 +1,5 @@
 export type FolderId = 'models' | 'notes' | 'utilities';
-export type WorkspaceFolderId = 'projects' | 'tools';
+export type WorkspaceFolderId = 'projects' | 'tools' | 'models';
 export type CatalogTag = 'All' | 'Models' | 'Math' | 'Systems' | 'Security';
 export type CatalogProjectId = 'localkey' | 'ideavault' | 'vertex';
 
@@ -72,7 +72,7 @@ export const CATALOG_TAGS: readonly CatalogTag[] = ['All', 'Models', 'Math', 'Sy
 export const CATALOG_FOLDERS: readonly FolderDef[] = [
   {
     id: 'models',
-    workspaceFolder: 'projects',
+    workspaceFolder: 'models',
     label: 'Models',
     description: 'Dynamic pricing & stochastic overbooking simulations.',
   },
@@ -119,7 +119,7 @@ export const CATALOG_PROJECTS: readonly ProjectItem[] = [
     runtime: 'TypeScript Simulation Engine',
     tags: ['Models', 'Math'],
     folder: 'models',
-    workspaceFolder: 'projects',
+    workspaceFolder: 'models',
     hasLabTool: true,
     defaultPresetId: 'base-optimal',
     presets: [
