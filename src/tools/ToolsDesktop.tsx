@@ -591,16 +591,10 @@ export function ToolsDesktop() {
       ? labCopy.subfolders[folder.sub].name
       : labCopy.folders[folder.kind]
     : labCopy.folders.tools;
-  const folderW = Math.min(420, vp.w - 32);
-  const folderTop = raw.insets.top + islandReserve(mobile);
-  const nominalFolderH = 78 + modalEntries.length * 80 + 16;
-  const safeMaxFolderH = Math.max(152, vp.h - folderTop - (hasAnyLive ? DOCK_SPACE : 16) - raw.insets.bottom);
-  const folderH = Math.min(nominalFolderH, safeMaxFolderH);
-  const folderRect: Rect = {
-    x: Math.round((vp.w - folderW) / 2),
-    y: Math.max(folderTop, Math.round((vp.h - folderH) / 2)),
-    w: folderW,
-    h: folderH,
+  const folderBounds = {
+    top: raw.insets.top + islandReserve(mobile),
+    bottom: (hasAnyLive ? DOCK_SPACE : 16) + raw.insets.bottom,
+    maxWidth: Math.min(420, vp.w - 32),
   };
 
   const folderButton = (kind: Folder, cls: string) => {
@@ -723,7 +717,7 @@ export function ToolsDesktop() {
           lang={lang}
           entries={modalEntries}
           originEl={folder.originEl}
-          rect={folderRect}
+          bounds={folderBounds}
           reduced={reduced}
           closing={folder.closing}
           belowWindows={!!folder.below}

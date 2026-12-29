@@ -32,12 +32,18 @@ const centerShift = (from: Box, to: Box, sx: number, sy = sx, k = 1) =>
 const visible = (el: Element | null) => !!el && el.getBoundingClientRect().width > 2;
 const radiusOf = (el: Element, fallback: number) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || fallback;
 
+export interface FolderBounds {
+  top: number;
+  bottom: number;
+  maxWidth: number;
+}
+
 interface Props {
   title: string;
   lang?: HomeLang;
   entries: readonly FolderEntry[];
   originEl: HTMLElement | null;
-  rect: Rect;
+  bounds: FolderBounds;
   reduced: boolean;
   closing: false | 'card' | 'fade';
   belowWindows?: boolean;
@@ -55,7 +61,7 @@ export function FolderModal({
   lang = 'en',
   entries,
   originEl,
-  rect,
+  bounds,
   reduced,
   closing,
   belowWindows = false,
@@ -89,6 +95,7 @@ export function FolderModal({
       titleEl: box.querySelector<HTMLElement>('.fm-title')!,
       backBtn: box.querySelector<HTMLElement>('.fm-back'),
       closeBtn: box.querySelector<HTMLElement>('.fm-close')!,
+      list: box.querySelector<HTMLElement>('.fm-list')!,
       rows: [...box.querySelectorAll<HTMLElement>('.fm-item')],
     };
   };
@@ -110,20 +117,27 @@ export function FolderModal({
 
   const animateRows = (p: ReturnType<typeof parts>, isOpen: boolean, duration: number, easing: string) => {
     const cardBox = p.card?.getBoundingClientRect();
+    const listRect = p.list.getBoundingClientRect();
+    const overflowing = p.list.scrollHeight > p.list.clientHeight + 1;
     const fill: FillMode = isOpen ? 'both' : 'forwards';
     p.rows.forEach((row, i) => {
+      const rowRect = row.getBoundingClientRect();
+      if (overflowing && (rowRect.bottom <= listRect.top + 1 || rowRect.top >= listRect.bottom - 1)) {
+        run(row, [{ opacity: 0 }, { opacity: 0 }], { duration, fill });
+        return;
+      }
       // saat menutup dari subfolder, arahkan baris ke ikon mini subfolder (bukan indeks 0 kartu induk)
       const miniEl = !isOpen && activeSubfolder ? p.subMini : p.minis[i];
       const dest: Box = miniEl
         ? miniEl.getBoundingClientRect()
         : cardBox
           ? { left: cardBox.left + cardBox.width / 2 - 16, top: cardBox.top + cardBox.height / 2 - 16, width: 32, height: 32 }
-          : row.getBoundingClientRect();
+          : rowRect;
       const destRadius = miniEl ? radiusOf(miniEl, dest.width * 0.28) : 9;
       const rowBg = row.querySelector('.fm-item-bg');
       const tile = row.querySelector('.app-tile');
       if (rowBg) {
-        const m = surfaceMorph(dest, destRadius, row.getBoundingClientRect(), radiusOf(rowBg, 18));
+        const m = surfaceMorph(dest, destRadius, rowRect, radiusOf(rowBg, 18));
         const frames: Keyframe[] = isOpen
           ? [{ opacity: 0, transform: m.start, borderRadius: m.startRadius }, { opacity: 1, offset: 0.28 }, { opacity: 1, transform: 'none', borderRadius: m.endRadius }]
           : [{ opacity: 1, transform: 'none', borderRadius: m.endRadius }, { opacity: 1, offset: 0.72 }, { opacity: 0, transform: m.start, borderRadius: m.startRadius }];
@@ -255,66 +269,71 @@ export function FolderModal({
     <>
       <div ref={scrimRef} className={belowWindows ? 'fm-scrim is-below-windows' : 'fm-scrim'} onPointerDown={(e) => e.target === e.currentTarget && !settling() && !closing && onRequestClose()} />
       <div
-        ref={boxRef}
-        className={`folder-modal${closing ? ' is-closing' : ''}${belowWindows ? ' is-below-windows' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="fm-title"
-        lang={lang}
-        style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+        className={belowWindows ? 'fm-wrap is-below-windows' : 'fm-wrap'}
+        style={{ paddingTop: bounds.top, paddingBottom: bounds.bottom }}
       >
-        <div className="fm-bg" aria-hidden />
-        <header className="fm-head">
-          {canBack && (
-            <button type="button" className="fm-back" onClick={onBack} aria-label={copy.folderModal.backAria} title={copy.folderModal.backTitle}>
-              <Icon name="chevron-left" size={16} />
+        <div
+          ref={boxRef}
+          className={`folder-modal${closing ? ' is-closing' : ''}${belowWindows ? ' is-below-windows' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fm-title"
+          lang={lang}
+          style={{ width: bounds.maxWidth }}
+        >
+          <div className="fm-bg" aria-hidden />
+          <header className="fm-head">
+            {canBack && (
+              <button type="button" className="fm-back" onClick={onBack} aria-label={copy.folderModal.backAria} title={copy.folderModal.backTitle}>
+                <Icon name="chevron-left" size={16} />
+              </button>
+            )}
+            <h2 id="fm-title" className="fm-title">
+              {title}
+            </h2>
+            <button type="button" className="fm-close" onClick={onRequestClose} aria-label={copy.folderModal.closeAria(title)} title={copy.folderModal.closeTitle}>
+              <Icon name="close" size={16} />
             </button>
-          )}
-          <h2 id="fm-title" className="fm-title">
-            {title}
-          </h2>
-          <button type="button" className="fm-close" onClick={onRequestClose} aria-label={copy.folderModal.closeAria(title)} title={copy.folderModal.closeTitle}>
-            <Icon name="close" size={16} />
-          </button>
-        </header>
-        <ul className="fm-list">
-          {entries.map((entry, i) => {
-            const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
-            const name = entry.kind === 'app' ? entry.item.name : copy.subfolders[entry.folder.id].name;
-            const tagline = entry.kind === 'app' ? copy.runnableTaglines[entry.item.id] : copy.subfolders[entry.folder.id].tagline;
-            return (
-              <li key={id}>
-                <button
-                  ref={i === 0 ? firstRef : undefined}
-                  type="button"
-                  className="fm-item"
-                  data-tool={entry.kind === 'app' ? entry.item.id : undefined}
-                  data-subfolder={entry.kind === 'subfolder' ? entry.folder.id : undefined}
-                  onClick={(e) => {
-                    // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
-                    if (closing || (e.detail > 0 && settling())) return;
-                    if (entry.kind === 'subfolder') {
-                      onEnterSubfolder?.(entry.folder.id);
-                      return;
-                    }
-                    const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
-                    onPick(entry.item.id, { x: r.left, y: r.top, w: r.width, h: r.height });
-                  }}
-                >
-                  <span className="fm-item-bg" aria-hidden />
-                  <ProjectTile id={id} size={48} />
-                  <span className="fm-item-text">
-                    <span className="fm-item-name">{name}</span>
-                    <span className="fm-item-tagline">{tagline}</span>
-                  </span>
-                  <span className="fm-chev" aria-hidden>
-                    <Icon name="chevron-right" size={18} />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          </header>
+          <ul className="fm-list">
+            {entries.map((entry, i) => {
+              const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
+              const name = entry.kind === 'app' ? entry.item.name : copy.subfolders[entry.folder.id].name;
+              const tagline = entry.kind === 'app' ? copy.runnableTaglines[entry.item.id] : copy.subfolders[entry.folder.id].tagline;
+              return (
+                <li key={id}>
+                  <button
+                    ref={i === 0 ? firstRef : undefined}
+                    type="button"
+                    className="fm-item"
+                    data-tool={entry.kind === 'app' ? entry.item.id : undefined}
+                    data-subfolder={entry.kind === 'subfolder' ? entry.folder.id : undefined}
+                    onClick={(e) => {
+                      // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
+                      if (closing || (e.detail > 0 && settling())) return;
+                      if (entry.kind === 'subfolder') {
+                        onEnterSubfolder?.(entry.folder.id);
+                        return;
+                      }
+                      const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
+                      onPick(entry.item.id, { x: r.left, y: r.top, w: r.width, h: r.height });
+                    }}
+                  >
+                    <span className="fm-item-bg" aria-hidden />
+                    <ProjectTile id={id} size={48} />
+                    <span className="fm-item-text">
+                      <span className="fm-item-name">{name}</span>
+                      <span className="fm-item-tagline">{tagline}</span>
+                    </span>
+                    <span className="fm-chev" aria-hidden>
+                      <Icon name="chevron-right" size={18} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </>
   );
