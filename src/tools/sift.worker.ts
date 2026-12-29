@@ -1,6 +1,6 @@
 import { PYODIDE_URL } from './localkey';
 import coreSource from './sift/core.py?raw';
-import type { SiftOptions } from './sift';
+import { browserPlanOptions, type SiftOptions } from './sift';
 
 interface PyBridge {
   canonical_json(input: string): string;
@@ -12,7 +12,7 @@ interface PyBridge {
     naming: string,
     withAudio: boolean,
     audioSource: string,
-    audioTrack: number | null,
+    audioTrack: number | undefined,
     hdStrict: boolean,
   ): string;
 }
@@ -85,10 +85,7 @@ ctx.onmessage = async ({ data }) => {
           data.opts.format,
           data.opts.quality,
           data.opts.naming,
-          data.opts.withAudio,
-          data.opts.audioSource ?? 'auto',
-          data.opts.audioTrack ?? null,
-          Boolean(data.opts.hdStrict),
+          ...browserPlanOptions(data.opts),
         );
   ctx.postMessage({ type: 'reply', id: data.id, json });
 };

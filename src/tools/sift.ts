@@ -500,6 +500,9 @@ export interface SiftHistoryEntry {
 
 export type SiftErrorCode =
   | 'E_INPUT'
+  | 'E_LINK'
+  | 'E_TRACK'
+  | 'E_OPTIONS'
   | 'E_FORMAT'
   | 'E_SELECTION'
   | 'E_PRIVATE'
@@ -535,6 +538,9 @@ export type PyReply<T> = { ok: true; value: T } | { ok: false; code: string; mes
 
 const KNOWN_CODES: ReadonlySet<string> = new Set<SiftErrorCode>([
   'E_INPUT',
+  'E_LINK',
+  'E_TRACK',
+  'E_OPTIONS',
   'E_FORMAT',
   'E_SELECTION',
   'E_PRIVATE',
@@ -1683,7 +1689,7 @@ export function selectAudioStream<T extends { stream_index: number; default?: bo
 ): T {
   if (index !== undefined && index !== null) {
     const found = streams.find((s) => Number.isInteger(index) && s.stream_index === index);
-    if (!found) throw new SiftFailure('E_INPUT', 'Selected audio track is not available.');
+    if (!found) throw new SiftFailure('E_TRACK', 'Selected audio track is not available.');
     return found;
   }
   if (streams.length === 0) throw new SiftFailure('E_NO_AUDIO', 'MP4 has no audio track.');
@@ -2150,6 +2156,14 @@ export function matchesHistoryEntry(
   return true;
 }
 
+// Pyodide maps undefined to Python None. JS null becomes JsNull, an invalid index.
+export function browserPlanOptions(opts: SiftOptions): [boolean, string, number | undefined, boolean] {
+  const audio = opts.format === 'audio' || opts.format === 'mp3';
+  const source = audio ? opts.audioSource ?? 'auto' : 'auto';
+  const track = audio && source !== 'provider' ? opts.audioTrack ?? undefined : undefined;
+  return [opts.format === 'photo' && opts.withAudio, source, track, Boolean(opts.hdStrict)];
+}
+
 export function previewOptionsKey(input: string, opts: SiftOptions): string {
   return JSON.stringify([
     input.trim(),
@@ -2498,7 +2512,10 @@ export function variantLabel(variant: SiftPlan['variant'], lang: HomeLang, photo
 
 const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
   en: {
-    E_INPUT: 'Paste a TikTok /video/ or /photo/ link, or a short vm.tiktok.com link.',
+    E_INPUT: 'Paste a TikTok post URL or a vm.tiktok.com or vt.tiktok.com short link.',
+    E_LINK: 'TikWM could not read this link. Open the post in TikTok and copy its full URL.',
+    E_TRACK: 'Choose an available audio track index or leave it blank for the default track.',
+    E_OPTIONS: 'Check the format, quality and audio source. These options cannot be combined.',
     E_FORMAT: 'That format does not match this post. Pick Auto to detect it.',
     E_SELECTION: 'Select at least one valid photo.',
     E_PRIVATE: 'This post is private or has been removed.',
@@ -2507,7 +2524,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_SLIDESHOW: 'Photo slideshows are not supported in this mode.',
     E_NO_AUDIO: 'No usable audio track for this post.',
     E_QUALITY: 'Could not verify a watermark-free MP4 stream.',
-    E_HD_UNAVAILABLE: 'TikTokio HD is unavailable in the browser (TikWM only). Turn off Require TikTokio HD or use the CLI.',
+    E_HD_UNAVAILABLE: 'TikTokio HD is unavailable in the browser (TikWM only). Use the Sift CLI for TikTokio HD.',
     E_AUDIO_UNAVAILABLE: 'Could not verify an audio stream for extraction. Try again.',
     E_AUDIO_UNVERIFIED: 'Audio evidence is incomplete or fragmented MP4 is unsupported for browser stream copy.',
     E_AUDIO_FORMAT: 'Browser cannot transcode this codec to MP3. Choose Original audio (stream copy) or Provider soundtrack.',
@@ -2523,7 +2540,10 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_CANCELLED: 'Cancelled.',
   },
   id: {
-    E_INPUT: 'Tempel tautan TikTok /video/, /photo/, atau vm.tiktok.com.',
+    E_INPUT: 'Tempel URL postingan TikTok atau tautan pendek vm.tiktok.com atau vt.tiktok.com.',
+    E_LINK: 'TikWM gagal membaca tautan. Buka postingan TikTok dan salin URL lengkapnya.',
+    E_TRACK: 'Pilih indeks trek audio yang tersedia atau kosongkan untuk memakai trek bawaan.',
+    E_OPTIONS: 'Periksa format, kualitas, dan sumber audio. Kombinasi ini tidak didukung.',
     E_FORMAT: 'Format tidak cocok dengan postingan ini. Pilih Otomatis.',
     E_SELECTION: 'Pilih minimal satu foto yang valid.',
     E_PRIVATE: 'Postingan ini privat atau sudah dihapus.',
@@ -2532,7 +2552,7 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
     E_SLIDESHOW: 'Slideshow foto tidak didukung pada mode ini.',
     E_NO_AUDIO: 'Postingan ini tidak punya trek audio yang dapat dipakai.',
     E_QUALITY: 'Tidak dapat memverifikasi stream MP4 tanpa watermark.',
-    E_HD_UNAVAILABLE: 'TikTokio HD tidak tersedia di browser (TikWM saja). Matikan Wajib TikTokio HD atau gunakan CLI.',
+    E_HD_UNAVAILABLE: 'TikTokio HD tidak tersedia di browser (TikWM saja). Gunakan CLI Sift untuk TikTokio HD.',
     E_AUDIO_UNAVAILABLE: 'Trek audio tidak dapat diverifikasi untuk diekstrak. Coba lagi.',
     E_AUDIO_UNVERIFIED: 'Bukti audio tidak lengkap atau MP4 terfragmentasi belum didukung di browser.',
     E_AUDIO_FORMAT: 'Browser tidak dapat mengonversi codec ini ke MP3. Pilih Audio asli (salin trek) atau soundtrack Provider.',

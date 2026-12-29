@@ -154,8 +154,7 @@ const COPY = {
       { id: 'nowm', label: 'Standard' },
       { id: 'hd', label: 'HD' },
     ],
-    hdStrict: 'Require TikTokio HD',
-    hdStrictHint: 'Stops with E_HD_UNAVAILABLE in the browser (TikWM only).',
+    browserHd: 'HD uses TikWM in this browser. TikTokio HD is available in the Sift CLI.',
     audioSource: 'Audio source',
     audioSources: [
       { id: 'auto', label: 'Auto' },
@@ -295,8 +294,7 @@ const COPY = {
       { id: 'nowm', label: 'Standar' },
       { id: 'hd', label: 'HD' },
     ],
-    hdStrict: 'Wajib TikTokio HD',
-    hdStrictHint: 'Menghentikan proses dengan E_HD_UNAVAILABLE di browser (TikWM saja).',
+    browserHd: 'HD di browser memakai TikWM. Untuk TikTokio HD, gunakan CLI Sift.',
     audioSource: 'Sumber audio',
     audioSources: [
       { id: 'auto', label: 'Otomatis' },
@@ -494,7 +492,7 @@ function ExtractAudioPanel({
     setNote({ ok: true, text: copy.extracting });
     const parsed = track.trim() === '' ? null : Number(track);
     if (parsed !== null && (!Number.isInteger(parsed) || parsed < 0)) {
-      setNote({ ok: false, text: siftErrorMessage('E_INPUT', lang) });
+      setNote({ ok: false, text: siftErrorMessage('E_TRACK', lang) });
       setBusy(false);
       return;
     }
@@ -998,7 +996,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const paste = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (text.trim()) setInput(text.trim());
+      if (text.trim()) { setError(null); setInput(text.trim()); }
     } catch {
       /* izin papan klip ditolak: pengguna tetap bisa menempel manual */
     }
@@ -1024,7 +1022,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
       withAudio: entry.with_audio,
       duplicate: 'auto',
       resume: opts.resume ?? true,
-      hdStrict: Boolean(entry.hd_strict),
+      hdStrict: false,
       audioSource: entry.audio_source ?? 'auto',
       audioTrack: entry.audio_track ?? null,
     });
@@ -1038,7 +1036,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   };
 
   const setQuality = (quality: SiftQuality) =>
-    setOpts((o) => ({ ...o, quality, hdStrict: quality === 'hd' ? o.hdStrict : false }));
+    setOpts((o) => ({ ...o, quality, hdStrict: false }));
   const setAudioSource = (audioSource: SiftAudioSource) =>
     setOpts((o) => ({ ...o, audioSource, audioTrack: audioSource === 'provider' ? null : o.audioTrack }));
   const setNaming = (naming: SiftNaming) => setOpts((o) => ({ ...o, naming }));
@@ -1053,7 +1051,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     opts.format === 'audio'
       ? (opts.audioSource ?? 'auto') !== 'provider'
       : opts.format === 'mp3' && opts.audioSource === 'video';
-  const showHdStrict = (showQuality || showAudioQuality) && opts.quality === 'hd';
+  const showBrowserHd = (showQuality || showAudioQuality) && opts.quality === 'hd';
   const showAudioOption = opts.format === 'photo';
   const pct = progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
   const actionLabel =
@@ -1129,7 +1127,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   placeholder={copy.placeholder}
                   value={input}
                   disabled={running}
-                  onChange={(e) => setInput(e.target.value)}
+                  onChange={(e) => { setError(null); setInput(e.target.value); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void runDownload();
                   }}
@@ -1166,14 +1164,16 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                               return {
                                 ...o,
                                 format: f.id,
+                                withAudio: false,
                                 quality: o.quality === 'nowm' || o.quality === 'hd' ? o.quality : 'hd',
-                                hdStrict: o.quality === 'hd' ? o.hdStrict : false,
+                                hdStrict: false,
                               };
                             }
                             if (f.id === 'mp3') {
                               return {
                                 ...o,
                                 format: f.id,
+                                withAudio: false,
                                 quality: o.quality === 'hd' ? 'hd' : 'nowm',
                                 hdStrict: false,
                               };
@@ -1181,9 +1181,10 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                             return {
                               ...o,
                               format: f.id,
+                              withAudio: f.id === 'photo' && o.withAudio,
                               audioSource: 'auto',
                               audioTrack: null,
-                              hdStrict: f.id === 'photo' ? false : o.hdStrict,
+                              hdStrict: false,
                             };
                           })
                         }
@@ -1232,21 +1233,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   </div>
                 </div>
               )}
-              {showHdStrict && (
-                <div className="chop-field">
-                  <label className="chop-row" htmlFor={`${uid}-hd-strict`}>
-                    <span className="chop-label">{copy.hdStrict}</span>
-                    <input
-                      id={`${uid}-hd-strict`}
-                      type="checkbox"
-                      checked={Boolean(opts.hdStrict)}
-                      disabled={running}
-                      onChange={(e) => setOpts((o) => ({ ...o, hdStrict: e.target.checked }))}
-                    />
-                  </label>
-                  {opts.hdStrict && <span className="sift-mono">{copy.hdStrictHint}</span>}
-                </div>
-              )}
+              {showBrowserHd && <small className="chop-label">{copy.browserHd}</small>}
               {showAudioTrack && (
                 <div className="chop-field">
                   <label className="chop-row" htmlFor={`${uid}-track`}>

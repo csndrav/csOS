@@ -54,6 +54,7 @@ import {
   selectComparisonCandidate,
   sha256Hex,
   SIFT_VERSION,
+  browserPlanOptions,
   siftErrorMessage,
   SiftFailure,
   strongEtag,
@@ -975,4 +976,17 @@ test('parseHistory schema 4, filterHistory, matchesHistoryEntry, and Basalt 2.0 
   expect(siftErrorMessage('E_AUDIO_FORMAT', 'id')).toContain('MP3');
   expect(siftErrorMessage('E_AUDIO_UNVERIFIED', 'en').length).toBeGreaterThan(10);
   expect(siftErrorMessage('E_AUDIO_UNAVAILABLE', 'id').length).toBeGreaterThan(10);
+});
+
+test('browser bridge sends None for empty tracks and keeps track zero', () => {
+  expect(browserPlanOptions({ ...DEFAULTS, format: 'mp4', quality: 'hd', withAudio: true, audioTrack: 2 }))
+    .toEqual([false, 'auto', undefined, false]);
+  expect(browserPlanOptions({ ...DEFAULTS, format: 'audio', audioTrack: null })[2]).toBeUndefined();
+  expect(browserPlanOptions({ ...DEFAULTS, format: 'audio', audioTrack: 0 })[2]).toBe(0);
+  expect(browserPlanOptions({ ...DEFAULTS, format: 'mp3', audioSource: 'provider', audioTrack: 2 })[2]).toBeUndefined();
+  for (const lang of ['en', 'id'] as const) {
+    const messages = (['E_INPUT', 'E_LINK', 'E_TRACK', 'E_OPTIONS', 'E_HD_UNAVAILABLE'] as const)
+      .map(code => siftErrorMessage(code, lang));
+    expect(new Set(messages).size).toBe(messages.length);
+  }
 });

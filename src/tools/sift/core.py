@@ -54,6 +54,12 @@ def stem(meta, pattern):
 def canonical(value):
     """Kembalikan (url, post_id, media_type). Tautan pendek diteruskan ke TikWM (id & media_type None)."""
     value = (value or "").strip()
+    # Accept a single link embedded in TikTok share text. Validate the host below.
+    links = re.findall(r"https?://[^\s<>]+", value, re.I)
+    if len(links) == 1:
+        value = links[0].rstrip(".,;!)]}’”")
+    elif len(links) > 1:
+        raise SiftError("E_INPUT", "Gunakan satu tautan TikTok.")
     url = value if "://" in value else "https://" + value
     try:
         parsed = urlsplit(url)
@@ -93,7 +99,7 @@ def failure(message):
         ("E_PRIVATE", ("private", "deleted", "removed")),
         ("E_GEO", ("region", "country", "geo-block")),
         ("E_NOT_FOUND", ("not found", "does not exist", "couldn't find")),
-        ("E_INPUT", ("invalid url", "invalid link", "parsing is failed")),
+        ("E_LINK", ("invalid url", "invalid link", "parsing is failed")),
     ]:
         if any(t in msg.lower() for t in terms):
             return SiftError(code, msg)
@@ -219,25 +225,25 @@ def _clean_audio_track(audio_track):
     if audio_track is None:
         return None
     if isinstance(audio_track, bool) or not isinstance(audio_track, int) or audio_track < 0:
-        raise SiftError("E_INPUT", "Indeks trek audio harus bilangan bulat nonnegatif.")
+        raise SiftError("E_TRACK", "Indeks trek audio harus bilangan bulat nonnegatif.")
     return audio_track
 
 
 def plan(url, payload, fmt, quality, naming, with_audio=False, audio_source="auto", audio_track=None, hd_strict=False):
     if fmt not in ("auto", "mp4", "audio", "mp3", "photo"):
-        raise SiftError("E_INPUT", "Format tidak dikenali.")
+        raise SiftError("E_OPTIONS", "Format tidak dikenali.")
     if quality not in ("nowm", "hd", "wm", "source"):
-        raise SiftError("E_INPUT", "Kualitas tidak dikenali.")
+        raise SiftError("E_OPTIONS", "Kualitas tidak dikenali.")
     if audio_source not in ("auto", "provider", "video"):
-        raise SiftError("E_INPUT", "Sumber audio tidak dikenali.")
+        raise SiftError("E_OPTIONS", "Sumber audio tidak dikenali.")
     track = _clean_audio_track(audio_track)
     strict = bool(hd_strict)
     if strict and (quality != "hd" or fmt == "photo" or with_audio):
-        raise SiftError("E_INPUT", "HD Strict hanya berlaku untuk kualitas HD tanpa watermark atau opsi foto.")
+        raise SiftError("E_OPTIONS", "HD Strict hanya berlaku untuk kualitas HD tanpa watermark atau opsi foto.")
     if fmt not in ("audio", "mp3") and (audio_source != "auto" or track is not None):
-        raise SiftError("E_INPUT", "Pilihan sumber dan trek audio hanya berlaku untuk Audio asli atau MP3.")
+        raise SiftError("E_OPTIONS", "Pilihan sumber dan trek audio hanya berlaku untuk Audio asli atau MP3.")
     if audio_source == "provider" and track is not None:
-        raise SiftError("E_INPUT", "Trek audio tidak berlaku untuk soundtrack provider.")
+        raise SiftError("E_OPTIONS", "Trek audio tidak berlaku untuk soundtrack provider.")
 
     meta = parse_tikwm(payload)
     audio_available = bool(meta["audio_url"])
@@ -253,9 +259,9 @@ def plan(url, payload, fmt, quality, naming, with_audio=False, audio_source="aut
         if target == "audio":
             raise SiftError("E_FORMAT", "Audio asli hanya tersedia untuk postingan video.")
         if target == "mp3" and audio_source == "video":
-            raise SiftError("E_INPUT", "Sumber audio video tidak berlaku untuk album foto.")
+            raise SiftError("E_OPTIONS", "Sumber audio video tidak berlaku untuk album foto.")
         if strict:
-            raise SiftError("E_INPUT", "HD Strict hanya berlaku untuk postingan video.")
+            raise SiftError("E_OPTIONS", "HD Strict hanya berlaku untuk postingan video.")
 
     if target in ("mp3", "audio"):
         if target == "audio":
@@ -266,7 +272,7 @@ def plan(url, payload, fmt, quality, naming, with_audio=False, audio_source="aut
 
         if eff_source == "video":
             if quality == "source":
-                raise SiftError("E_INPUT", "Sumber audio video hanya mendukung kualitas Standard atau HD.")
+                raise SiftError("E_OPTIONS", "Sumber audio video hanya mendukung kualitas Standard atau HD.")
             if strict:
                 raise SiftError("E_HD_UNAVAILABLE", "TikTokio HD tidak tersedia di cakupan browser (TikWM saja).")
             if quality == "hd":
