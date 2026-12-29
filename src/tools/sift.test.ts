@@ -55,6 +55,8 @@ import {
   sha256Hex,
   SIFT_VERSION,
   browserPlanOptions,
+  nativeEndpoint,
+  nativePost,
   siftErrorMessage,
   SiftFailure,
   strongEtag,
@@ -989,4 +991,15 @@ test('browser bridge sends None for empty tracks and keeps track zero', () => {
       .map(code => siftErrorMessage(code, lang));
     expect(new Set(messages).size).toBe(messages.length);
   }
+});
+
+test('Native HD validates the server before sending credentials and strips share parameters', () => {
+  expect(nativeEndpoint('http://127.0.0.1:8766')).toBe('http://127.0.0.1:8766/native-hd');
+  expect(nativeEndpoint('https://sift.example/')).toBe('https://sift.example/native-hd');
+  for (const url of ['http://example.com', 'https://token@example.com', 'https://example.com/path']) {
+    expect(() => nativeEndpoint(url)).toThrow();
+  }
+  expect(nativePost('share https://vt.tiktok.com/demo/?x=1 text')).toBe('https://vt.tiktok.com/demo/');
+  expect(nativePost('https://tiktok.com.example/video')).toBeNull();
+  expect(nativePost('https://vt.tiktok.com/a https://vt.tiktok.com/b')).toBeNull();
 });

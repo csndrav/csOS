@@ -2570,3 +2570,25 @@ const MESSAGES: Record<HomeLang, Record<SiftErrorCode, string>> = {
 };
 
 export const siftErrorMessage = (code: SiftErrorCode, lang: HomeLang): string => MESSAGES[lang][code];
+
+export function nativeEndpoint(address: string): string {
+  const url = new URL(address);
+  if ((url.protocol !== 'https:' && url.origin !== 'http://127.0.0.1:8766') ||
+      url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Invalid Sift server');
+  }
+  return url.origin + '/native-hd';
+}
+
+export function nativePost(input: string): string | null {
+  const links = input.match(/https?:\/\/[^\s<>]+/gi);
+  if (links && links.length !== 1) return null;
+  try {
+    const url = new URL(links?.[0] ?? 'https://' + input.trim());
+    if (url.username || url.password || url.port ||
+        !/^(?:(?:www|m|vt|vm)\.)?tiktok\.com$/.test(url.hostname)) return null;
+    return 'https://' + url.hostname + url.pathname;
+  } catch {
+    return null;
+  }
+}

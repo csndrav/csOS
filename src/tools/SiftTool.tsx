@@ -21,6 +21,8 @@ import {
   matchesHistoryEntry,
   MAX_HISTORY,
   nextKeepFilename,
+  nativeEndpoint,
+  nativePost,
   normalizePhotoIndices,
   previewOptionsKey,
   readHistory,
@@ -154,7 +156,7 @@ const COPY = {
       { id: 'nowm', label: 'Standard' },
       { id: 'hd', label: 'HD' },
     ],
-    browserHd: 'HD uses TikWM in this browser. TikTokio HD is available in the Sift CLI.',
+    browserHd: 'Regular HD uses TikWM. Native HD compares sources including TikTokio when available.',
     audioSource: 'Audio source',
     audioSources: [
       { id: 'auto', label: 'Auto' },
@@ -294,7 +296,7 @@ const COPY = {
       { id: 'nowm', label: 'Standar' },
       { id: 'hd', label: 'HD' },
     ],
-    browserHd: 'HD di browser memakai TikWM. Untuk TikTokio HD, gunakan CLI Sift.',
+    browserHd: 'HD biasa memakai TikWM. Native HD membandingkan sumber termasuk TikTokio bila tersedia.',
     audioSource: 'Sumber audio',
     audioSources: [
       { id: 'auto', label: 'Otomatis' },
@@ -996,7 +998,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const paste = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (text.trim()) { setError(null); setInput(text.trim()); }
+      if (text.trim()) { setError(null); setNativeFile(null); setNativeNote(''); setInput(text.trim()); }
     } catch {
       /* izin papan klip ditolak: pengguna tetap bisa menempel manual */
     }
@@ -1014,7 +1016,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   };
 
   const loadEntryToForm = (entry: SiftHistoryEntry) => {
-    setInput(entry.canonical_url);
+    setNativeFile(null); setNativeNote(''); setInput(entry.canonical_url);
     setOpts({
       format: entry.format,
       quality: entry.quality,
@@ -1051,6 +1053,60 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
     opts.format === 'audio'
       ? (opts.audioSource ?? 'auto') !== 'provider'
       : opts.format === 'mp3' && opts.audioSource === 'video';
+  const [address, setAddress] = useState('http://127.0.0.1:8766');
+  const [access, setAccess] = useState('');
+  const [nativeNote, setNativeNote] = useState('');
+  const [nativeFile, setNativeFile] = useState<{ blob: Blob; name: string; summary: string } | null>(null);
+  const idLang = lang === 'id';
+  const runNative = async () => {
+    if (running) return;
+    const url = nativePost(input);
+    setNativeFile(null);
+    if (!url) return setNativeNote(siftErrorMessage('E_INPUT', lang));
+    let endpoint: string;
+    try {
+      endpoint = nativeEndpoint(address);
+    } catch {
+      return setNativeNote(idLang ? 'Gunakan alamat HTTPS server Sift atau alamat lokal bawaan.' : 'Use your HTTPS Sift server or the default loopback address.');
+    }
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    setError(null);
+    setPhase('lookup');
+    setNativeNote(idLang ? 'Membandingkan video dan audio…' : 'Comparing video and audio…');
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST', signal: ctl.signal, redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + access.trim() },
+        body: JSON.stringify({ url }),
+      });
+      if (response.status === 401) return setNativeNote(idLang ? 'Kode sesi salah atau sudah kedaluwarsa.' : 'Invalid or expired session code.');
+      if (response.status === 429) throw new SiftFailure('E_BUSY');
+      if (response.status === 422) {
+        const body = await response.json();
+        return setNativeNote(siftErrorMessage(body.error, lang) || siftErrorMessage('E_PROVIDER', lang));
+      }
+      if (!response.ok || response.headers.get('Content-Type') !== 'video/mp4') throw new SiftFailure('E_PROVIDER');
+      const report = JSON.parse(atob(response.headers.get('X-Sift-Report') || ''));
+      const blob = await response.blob();
+      if (!/^\d{1,25}$/.test(report.video_id) || !(await verifyBlobSha256(blob, report.sha256))) throw new SiftFailure('E_INTEGRITY');
+      if (ctl.signal.aborted) return;
+      const a = report.analysis.audio;
+      const q = report.quality;
+      const summary = [report.provider, report.candidates_checked + (idLang ? ' kandidat' : ' candidates'), q.width + '×' + q.height, q.fps && Math.round(q.fps * 100) / 100 + ' FPS',
+        a.codec, a.bitrate_bps && Math.round(a.bitrate_bps / 1000) + ' kbps', a.sample_rate_hz && a.sample_rate_hz + ' Hz', a.channel_layout,
+        a.integrated_lufs != null && a.integrated_lufs + ' LUFS', a.loudness_range_lu != null && a.loudness_range_lu + ' LU',
+        a.rolloff_hz != null && a.rolloff_hz + ' Hz rolloff', report.quality_status, ...report.warnings, copy.verified].filter(Boolean).join(' · ');
+      setNativeFile({ blob, name: 'sift-' + report.video_id + '.mp4', summary });
+      setNativeNote('');
+    } catch (err) {
+      setNativeNote(ctl.signal.aborted ? '' : err instanceof SiftFailure ? siftErrorMessage(err.code, lang)
+        : idLang ? 'Periksa alamat server dan izin jaringan lokal browser. Di ponsel, gunakan HTTPS.' : 'Check your server address and browser local network permission. Use HTTPS on mobile.');
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null;
+      setPhase('idle');
+    }
+  };
   const showBrowserHd = (showQuality || showAudioQuality) && opts.quality === 'hd';
   const showAudioOption = opts.format === 'photo';
   const pct = progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : null;
@@ -1127,7 +1183,7 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                   placeholder={copy.placeholder}
                   value={input}
                   disabled={running}
-                  onChange={(e) => { setError(null); setInput(e.target.value); }}
+                  onChange={(e) => { setError(null); setNativeFile(null); setNativeNote(''); setInput(e.target.value); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void runDownload();
                   }}
@@ -1234,6 +1290,30 @@ export function SiftTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
                 </div>
               )}
               {showBrowserHd && <small className="chop-label">{copy.browserHd}</small>}
+              {showQuality && opts.quality === 'hd' && (
+                <details className="sift-fidelity-details">
+                  <summary>Native HD · Sift 2.1</summary>
+                  <div className="sift-fidelity-body">
+                    <small>{idLang ? 'Jalankan python -m tkdl.bridge di komputer. Di ponsel gunakan alamat HTTPS server Anda. Hanya kirim kode ke server sendiri. MP4 juga tersimpan di komputer.' : 'Run python -m tkdl.bridge on your computer. On mobile use your HTTPS server. Only send the code to your own server. MP4 is also saved on the computer.'}</small>
+                    <label>Server Sift
+                      <input className="chop-text" type="url" value={address} disabled={running} onChange={e => { setAddress(e.target.value); setAccess(''); setNativeFile(null); }} />
+                    </label>
+                    <label>{idLang ? 'Kode sesi' : 'Session code'}
+                      <input className="chop-text" type="password" autoComplete="off" value={access} disabled={running} onChange={e => setAccess(e.target.value)} />
+                    </label>
+                    <button type="button" className="chop-dry" disabled={running || !access.trim() || !input.trim()} onClick={() => void runNative()}>
+                      {idLang ? 'Bandingkan sumber MP4' : 'Compare MP4 sources'}
+                    </button>
+                    <small role="status">{nativeNote}</small>
+                    {nativeFile && <>
+                      <small>{nativeFile.summary}</small>
+                      <button type="button" className="chop-go" onClick={() => triggerDownload(nativeFile.blob, nativeFile.name)}>
+                        {idLang ? 'Simpan MP4 terverifikasi' : 'Save verified MP4'}
+                      </button>
+                    </>}
+                  </div>
+                </details>
+              )}
               {showAudioTrack && (
                 <div className="chop-field">
                   <label className="chop-row" htmlFor={`${uid}-track`}>
