@@ -380,7 +380,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     },
     footer: {
       lead: 'Cassandra Astraea. Study notes turned into small browser tools.',
-      note: 'Set in Fraunces, Bricolage Grotesque, and JetBrains Mono. Runs locally on your device.',
+      note: 'Set in Fraunces and Bricolage Grotesque. Runs locally on your device.',
       quickJump: 'Quick jump',
       copyEmail: 'Copy email',
       copiedEmail: 'Email copied',
@@ -605,7 +605,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     },
     footer: {
       lead: 'Cassandra Astraea. Catatan kuliah yang diubah jadi alat kecil di browser.',
-      note: 'Memakai Bricolage Grotesque, Fraunces, dan JetBrains Mono. Jalan lokal di perangkatmu.',
+      note: 'Memakai Bricolage Grotesque dan Fraunces. Jalan lokal di perangkatmu.',
       quickJump: 'Cari cepat',
       copyEmail: 'Salin email',
       copiedEmail: 'Email tersalin',

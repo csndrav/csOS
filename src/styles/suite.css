@@ -222,7 +222,7 @@
 
 .hero-desk-label {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--paper-ink-3);
@@ -317,7 +317,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   color: var(--paper-ink-3);
@@ -508,7 +508,7 @@
 }
 
 .stage-invite-eyebrow {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--paper-ink-3);
@@ -625,7 +625,7 @@
 
 .stage-chapter-num {
   color: var(--paper-ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.82em;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -682,7 +682,7 @@
 }
 
 .stage-preset-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.74rem;
   font-weight: 500;
   color: var(--paper-ink-3);
@@ -730,7 +730,7 @@
   border-radius: 8px;
   background-color: var(--paper-raised);
   border-bottom: 1.5px dashed var(--paper-border-strong);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.92em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -752,7 +752,7 @@
 }
 
 .explorable-stat {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.94em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -767,7 +767,7 @@
 }
 
 .explorable-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.88em;
   font-variant-numeric: tabular-nums;
   color: var(--paper-ink-2);
@@ -823,7 +823,7 @@
 
 .stage-panel-hint,
 .proof-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.78rem;
   color: var(--paper-ink-3);
   font-variant-numeric: tabular-nums;
@@ -844,7 +844,7 @@
 }
 
 .proof-metric {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.78rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -877,7 +877,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.92rem;
   font-weight: 600;
   color: var(--paper-ink);
@@ -930,7 +930,7 @@
 }
 
 .stage-slider-val {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1201,7 +1201,7 @@
 
 .iv-node-index {
   flex: none;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.76rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -1247,7 +1247,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
   color: var(--paper-ink-3);
@@ -1279,7 +1279,7 @@
 }
 
 .vertex-kpi-v {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.9rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1307,7 +1307,7 @@
 }
 
 .stage-code-lang {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.76rem;
   color: var(--paper-ink-3);
 }
@@ -1316,7 +1316,7 @@
   margin: 0;
   padding: 16px;
   overflow-x: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.82rem;
   line-height: 1.62;
   color: var(--paper-ink);
@@ -1354,7 +1354,7 @@
 }
 
 .stage-notes-meta dt {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.74rem;
   font-weight: 500;
   color: var(--paper-ink-3);
@@ -1379,7 +1379,7 @@
 }
 
 .stage-action-context {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.76rem;
   color: var(--paper-ink-3);
 }
@@ -1493,10 +1493,11 @@
 
 .book-index-num {
   width: 24px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.84rem;
   font-weight: 500;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
   color: var(--paper-ink-3);
   font-variant-numeric: tabular-nums;
   transition: color 160ms ease;
@@ -1530,7 +1531,7 @@
 }
 
 .book-index-tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.7rem;
   font-weight: 500;
   padding: 2px 7px;
@@ -1640,7 +1641,7 @@
   padding: 2px 6px;
   border-radius: 6px;
   background: var(--paper-surface);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.1;
@@ -1722,7 +1723,7 @@
 
 .dossier-drawer-eyebrow {
   margin: 0 0 2px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.72rem;
   color: var(--paper-ink-3);
 }
@@ -1806,7 +1807,7 @@
 
 .dossier-drawer-section h3 {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.76rem;
   font-weight: 600;
   color: var(--paper-ink-3);
@@ -1970,7 +1971,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
   color: var(--paper-ink-3);
@@ -2027,7 +2028,7 @@
   padding: 14px 16px;
   border-radius: 14px;
   background: var(--paper-surface);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.84rem;
   overflow-x: auto;
   color: var(--paper-ink);
@@ -2056,7 +2057,7 @@
 
 .note-widget-kicker {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.72rem;
   color: var(--paper-ink-3);
 }

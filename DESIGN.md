@@ -69,18 +69,19 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 
 - **Primary OS & Display (`--font-body`)**: `'Bricolage Grotesque', system-ui, sans-serif` (`400–700`) sebagai suara utama dan seragam dari Island, Hero, Folder, Jam, hingga isi seluruh 6 tool.
 - **Poetic Accent (`--font-serif`)**: `'Fraunces', Georgia, serif` (italic/soft) khusus kalimat sapaan, kutipan marginalia, dan catatan artikel *Dossier* — agar sisi editorial manusiawi `csOS` tetap terasa.
-- **Mono & Data (`--font-mono`)**: `'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) untuk kode, password, ekspresi matematika, badge versi (`Chipper 1.1`, `Sigma 0.1.0`, `Neuron 1.5`, `Vector 0.1.0`, `Slice 2.0-beta.1`, `Basalt 1.6.0`), dan toggle `EN | ID`.
+- **Mono & Data (`--font-mono`)**: `'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace` (`400–600`) khusus kode, password, ekspresi/fungsi matematika, shortcut keyboard, nama file, dan nilai teknis mentah. Label UI, tanggal jam (`/tools/`), eyebrow, badge, dan metadata memakai `Bricolage Grotesque` (`--font-body`).
 
 | Peran | Font | Ukuran | Weight | Line Height / Tracking |
 |---|---|---|---|---|
 | Jam Desktop (`/tools/`) | Bricolage Grotesque | `clamp(64px, 14vw, 114px)` | `600` | `0.92` / `-0.045em`, `tabular-nums` |
+| Tanggal Jam (`/tools/`) | Bricolage Grotesque | `clamp(12.5px, 2vw, 14px)` | `600` | `1.3` / `0.01em`, `tabular-nums` |
 | Hero H1 (`.suite-h1`) | Bricolage Grotesque | `clamp(2.2rem, 4.6vw, 3.3rem)` | `600` | `1.06` / `-0.03em` |
 | Judul Proyek Featured | Bricolage Grotesque | `clamp(22px, 4vw, 28px)` | `700` | `1.12` / `-0.025em` |
 | Window Title (`.tw-title`) | Bricolage Grotesque | `14px` | `700` | `1.2` |
 | Card Title | Bricolage Grotesque | `15.5–17px` | `600–700` | `1.25` |
 | Body Copy | Bricolage Grotesque | `14–15px` (Home) / `13.5px` (Tools) | `400–500` | `1.45–1.58` |
 | Marginalia / Notes | Fraunces Italic | `0.875–0.9rem` | `400` | `1.6` |
-| Badge / Mono Data | JetBrains Mono | `11–12px` | `600` | `1.3` / `0.03–0.06em` |
+| Code / Keys / Expressions | IBM Plex Mono | `11–15px` | `400–600` | `1.35–1.6` |
 
 ---
 
@@ -175,12 +176,12 @@ Menggunakan ketiga Google Fonts yang sudah dimuat di `index.html` dan `tools/ind
 - **Primary Accent (Slate Iris)**: `#465678` (L) / `#b8c9e8` (D)
 - **Stamp / Risk Accent (Terracotta Clay)**: `#8f4a43` (L) / `#f2ada4` (D)
 - **Signal Mineral**: `#1d7258` (L) / `#84d6b8` (D)
-- **Fonts**: `Bricolage Grotesque` (OS & UI) · `Fraunces` (editorial italic) · `JetBrains Mono` (data/code)
+- **Fonts**: `Bricolage Grotesque` (OS, UI & data) · `Fraunces` (editorial italic)
 - **Radii**: Island/Buttons `9999px` · Stage Panel `28px` · Window `26px` · Folder `28px` · Inner Card `18–20px` · Tile `22.5%`
 - **Motion Curve**: `cubic-bezier(0.16, 1, 0.3, 1)`
 
 ### Ready-to-Use Prompt
-> Desain komponen/halaman untuk **csOS** mengikuti `DESIGN.md` (**Ceramic Mist × Spatial Craft**): kanvas porselen sejuk `#f4f6f8` (gelap `#131720`), wadah tonal matte `#e9edf2` (gelap `#1b212d`), kartu keramik timbul `#ffffff` (gelap `#242c3c`) dengan *top specular rim* `inset 0 1px 0 rgba(255,255,255,0.9)`, dan aksen Slate Iris `#465678` (`#b8c9e8` di gelap). Patuhi radius konsentris (panel `28px`, jendela `26px`, kartu dalam `18–20px`, pill `9999px`, ikon squircle `22.5%`). Gunakan `Bricolage Grotesque` sebagai suara utama OS, `Fraunces` italic untuk marginalia, dan `JetBrains Mono` (`tabular-nums`) untuk data. Hormati `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, serta matikan `backdrop-filter` di mobile/`data-perf="lite"`.
+> Desain komponen/halaman untuk **csOS** mengikuti `DESIGN.md` (**Ceramic Mist × Spatial Craft**): kanvas porselen sejuk `#f4f6f8` (gelap `#131720`), wadah tonal matte `#e9edf2` (gelap `#1b212d`), kartu keramik timbul `#ffffff` (gelap `#242c3c`) dengan *top specular rim* `inset 0 1px 0 rgba(255,255,255,0.9)`, dan aksen Slate Iris `#465678` (`#b8c9e8` di gelap). Patuhi radius konsentris (panel `28px`, jendela `26px`, kartu dalam `18–20px`, pill `9999px`, ikon squircle `22.5%`). Gunakan `Bricolage Grotesque` sebagai suara utama di seluruh UI (termasuk tanggal, eyebrow, badge, metadata, kode, password, dan ekspresi dengan `tabular-nums` bila numerik) dan `Fraunces` italic untuk marginalia — tanpa font monospace. Hormati `prefers-reduced-motion`, `prefers-contrast: more`, `forced-colors: active`, serta matikan `backdrop-filter` di mobile/`data-perf="lite"`.
 
 ### Checklist Penyelarasan Kode (Saat Diterapkan ke `src/`)
 1. Sinkronkan `src/tools/palette.ts` (`MIST`) dengan tabel §2B, lalu jalankan `npx vitest run src/tools/palette.test.ts`.
